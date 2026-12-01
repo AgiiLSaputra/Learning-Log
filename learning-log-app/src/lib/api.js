@@ -41,4 +41,16 @@ export const api = {
     create: (data) => http('/groups', { method: 'POST', body: JSON.stringify(data) }),
     remove: (id) => http(`/groups/${id}`, { method: 'DELETE' }),
   },
+  // Checklist proyek: daftar (dengan poin), tambah, hapus, poin, reset centang
+  checklists: {
+    list: () => http('/checklists'),
+    create: (data) => http('/checklists', { method: 'POST', body: JSON.stringify(data) }),
+    remove: (id) => http(`/checklists/${id}`, { method: 'DELETE' }),
+    addItem: (id, data) =>
+      http(`/checklists/${id}/items`, { method: 'POST', body: JSON.stringify(data) }),
+    updateItem: (itemId, data) =>
+      http(`/checklist-items/${itemId}`, { method: 'PUT', body: JSON.stringify(data) }),
+    removeItem: (itemId) => http(`/checklist-items/${itemId}`, { method: 'DELETE' }),
+    reset: (id) => http(`/checklists/${id}/reset`, { method: 'POST' }),
+  },
 };
