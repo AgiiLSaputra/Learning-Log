@@ -2,6 +2,12 @@
 -- Jalankan otomatis lewat: npm run db:init
 -- (atau manual: psql -d learning_log -f db/schema.sql)
 
+CREATE TABLE IF NOT EXISTS groups (
+  id          SERIAL PRIMARY KEY,
+  nama        TEXT NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS entries (
   id          SERIAL PRIMARY KEY,
   judul       TEXT NOT NULL,
@@ -14,8 +20,13 @@ CREATE TABLE IF NOT EXISTS entries (
   dipelajari  TEXT NOT NULL,
   bingung     TEXT NOT NULL DEFAULT '',
   tags        JSONB NOT NULL DEFAULT '[]'::jsonb,
+  group_id    INTEGER REFERENCES groups(id) ON DELETE SET NULL,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Untuk database lama: tambahkan kolom kelompok tanpa menghapus data
+ALTER TABLE entries ADD COLUMN IF NOT EXISTS group_id INTEGER REFERENCES groups(id) ON DELETE SET NULL;
+
 -- Index agar daftar entri (urut tanggal terbaru) cepat
 CREATE INDEX IF NOT EXISTS entries_tanggal_idx ON entries (tanggal DESC);
+CREATE INDEX IF NOT EXISTS entries_group_id_idx ON entries (group_id);
