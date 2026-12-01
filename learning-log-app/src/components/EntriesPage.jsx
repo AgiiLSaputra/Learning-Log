@@ -40,6 +40,7 @@ export default function EntriesPage({
   onEdit,
   onRequestDelete,
   onAdd,
+  onOpen,
 }) {
   const tags = useMemo(() => allTags(entries), [entries]);
 
@@ -207,7 +208,7 @@ export default function EntriesPage({
         <div className="flex flex-col space-y-3 w-full" data-purpose="mobile-entry-list">
           {filtered.map((e, i) => (
             <Reveal key={e.id} delay={Math.min(i * 60, 300)}>
-              <MobileEntryCard entry={e} onEdit={onEdit} onRequestDelete={onRequestDelete} />
+              <MobileEntryCard entry={e} onOpen={onOpen} onEdit={onEdit} onRequestDelete={onRequestDelete} />
             </Reveal>
           ))}
           {filtered.length === 0 && (
@@ -246,15 +247,17 @@ export default function EntriesPage({
       <div className="hidden md:flex flex-col min-w-0 w-full">
         {/* Top row: Headline & karakter muncul di pojok kanan atas */}
         <div className="flex items-start justify-between relative mb-6">
-          {/* Karakter anime muncul di pojok kanan atas, di belakang konten */}
+          {/* Karakter anime muncul di pojok kanan atas, di belakang konten.
+              Tingginya dibatasi agar tidak turun menabrak baris filter. */}
           <div
-            className="pointer-events-none select-none absolute right-0 -top-6 w-52 h-40 md:w-72 md:h-56 overflow-hidden flex items-center justify-end opacity-90 z-0"
+            className="pointer-events-none select-none absolute right-0 -top-4 w-48 h-36 md:w-56 md:h-40 z-0"
             data-purpose="character-peek-layer"
           >
-            <div className="absolute w-40 h-40 right-4 top-2 rounded-full bg-gradient-to-br from-pink-200/50 via-purple-100/40 to-blue-100/40 blur-2xl" />
+            <div className="absolute w-36 h-36 right-2 top-0 rounded-full bg-gradient-to-br from-pink-200/50 via-purple-100/40 to-blue-100/40 blur-2xl" />
             <img
               alt="Karakter Learning Log"
-              className="relative w-full h-full object-contain object-top scale-125 translate-y-1 filter drop-shadow-[0_10px_20px_rgba(200,180,220,0.25)]"
+              className="relative w-full h-full object-contain object-top filter drop-shadow-[0_10px_20px_rgba(200,180,220,0.25)]"
+              style={{ maskImage: 'linear-gradient(to bottom, black 78%, transparent 100%)', WebkitMaskImage: 'linear-gradient(to bottom, black 78%, transparent 100%)' }}
               src="/character.png"
             />
           </div>
@@ -268,65 +271,76 @@ export default function EntriesPage({
               </div>
             </h1>
             <p className="text-xs text-[#777985] mt-2 font-medium">
-              Menampilkan seluruh entri belajar pribadi, diurutkan dari yang terbaru.
+              {entries.length === 0
+                ? 'Belum ada entri belajar. Mulai catat yang kamu pelajari hari ini.'
+                : filtered.length === entries.length
+                  ? `Menampilkan seluruh ${entries.length} entri belajar pribadi, terbaru di atas.`
+                  : `Menampilkan ${filtered.length} dari ${entries.length} entri · terbaru di atas.`}
             </p>
           </div>
         </div>
 
         {/* Filter Controls Row (FR-07) */}
-        <div className="flex flex-wrap items-center gap-2.5 pb-5 pt-1 border-b border-[#F2F3F8]">
-          {/* Chip tag aktif */}
-          {filters.tag && (
-            <div className="flex items-center gap-1.5 bg-[#080812] text-white text-xs font-semibold px-3.5 py-1.5 rounded-full shadow-sm hover:bg-black transition">
-              <span>Tag: {filters.tag}</span>
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 pt-1 border-b border-[#F2F3F8]">
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Chip tag aktif */}
+            {filters.tag && (
+              <div className="flex items-center gap-1.5 bg-[#080812] text-white text-xs font-semibold px-3.5 py-1.5 rounded-full shadow-sm hover:bg-black transition">
+                <span>Tag: {filters.tag}</span>
+                <button
+                  type="button"
+                  aria-label={`Hapus filter tag ${filters.tag}`}
+                  onClick={() => onFiltersChange({ ...filters, tag: '' })}
+                  className="opacity-80 hover:opacity-100"
+                >
+                  <CloseIconMobile />
+                </button>
+              </div>
+            )}
+
+            {!filters.tag && (
+              <Dropdown
+                fallbackLabel="Tag"
+                value={filters.tag}
+                options={tagOptions}
+                onChange={(v) => onFiltersChange({ ...filters, tag: v })}
+              />
+            )}
+            <Dropdown
+              fallbackLabel="Semua status"
+              value={filters.status}
+              options={statusOptions}
+              onChange={(v) => onFiltersChange({ ...filters, status: v })}
+            />
+            <Dropdown
+              fallbackLabel="Rentang tanggal"
+              fallbackWhen="all"
+              value={filters.range}
+              options={rangeOptions}
+              onChange={(v) => onFiltersChange({ ...filters, range: v })}
+            />
+            {hasActiveFilter && (
               <button
                 type="button"
-                aria-label={`Hapus filter tag ${filters.tag}`}
-                onClick={() => onFiltersChange({ ...filters, tag: '' })}
-                className="opacity-80 hover:opacity-100"
+                onClick={() => onFiltersChange({ tag: '', status: '', range: 'all' })}
+                className="text-xs font-medium text-[#777985] hover:text-[#111116] ml-1 px-2 py-1 transition underline-offset-4 hover:underline"
               >
-                <CloseIconMobile />
+                Reset filter
               </button>
-            </div>
-          )}
+            )}
+          </div>
 
-          {!filters.tag && (
-            <Dropdown
-              fallbackLabel="Tag"
-              value={filters.tag}
-              options={tagOptions}
-              onChange={(v) => onFiltersChange({ ...filters, tag: v })}
-            />
-          )}
-          <Dropdown
-            fallbackLabel="Semua status"
-            value={filters.status}
-            options={statusOptions}
-            onChange={(v) => onFiltersChange({ ...filters, status: v })}
-          />
-          <Dropdown
-            fallbackLabel="Rentang tanggal"
-            fallbackWhen="all"
-            value={filters.range}
-            options={rangeOptions}
-            onChange={(v) => onFiltersChange({ ...filters, range: v })}
-          />
-          {hasActiveFilter && (
-            <button
-              type="button"
-              onClick={() => onFiltersChange({ tag: '', status: '', range: 'all' })}
-              className="text-xs font-medium text-[#777985] hover:text-[#111116] ml-2 px-2 py-1 transition underline-offset-4 hover:underline"
-            >
-              Reset filter
-            </button>
-          )}
+          {/* Jumlah hasil setelah pencarian & filter */}
+          <span className="text-[11px] font-semibold text-[#777985] tabular-nums">
+            {filtered.length} entri
+          </span>
         </div>
 
         {/* Daftar entri: tumpukan kartu horizontal, terbaru di atas */}
         <div className="custom-scroll flex-1 overflow-y-auto pr-2 mt-4 space-y-3.5">
           {filtered.map((e, i) => (
             <Reveal key={e.id} delay={Math.min(i * 60, 300)}>
-              <EntryCard entry={e} onEdit={onEdit} onRequestDelete={onRequestDelete} />
+              <EntryCard entry={e} onOpen={onOpen} onEdit={onEdit} onRequestDelete={onRequestDelete} />
             </Reveal>
           ))}
           {filtered.length === 0 && (
@@ -411,12 +425,28 @@ function EmptyState({ emptyAll, hasFilter, onAdd, onSearch, onFiltersChange, com
 }
 
 /* ---------- Kartu entri mobile (entriMobile.html) ---------- */
-function MobileEntryCard({ entry, onEdit, onRequestDelete }) {
+function MobileEntryCard({ entry, onOpen, onEdit, onRequestDelete }) {
   const e = entry;
-  const [showSumber, setShowSumber] = useState(false);
+  const open = () => onOpen(e);
+  const stop = (fn) => (ev) => {
+    ev.stopPropagation();
+    fn();
+  };
 
   return (
-    <article className="relative flex flex-col w-full rounded-[22px] bg-white p-4 shadow-[0_4px_16px_rgba(17,17,22,0.04)] border border-[#F0F1F6] hover:shadow-md transition-shadow">
+    <article
+      role="button"
+      tabIndex={0}
+      aria-label={`Buka detail ${e.judul}`}
+      onClick={open}
+      onKeyDown={(ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          open();
+        }
+      }}
+      className="group relative flex flex-col w-full rounded-[22px] bg-white p-4 shadow-[0_4px_16px_rgba(17,17,22,0.04)] border border-[#F0F1F6] hover:border-[#D8D9E0] hover:shadow-md transition-all cursor-pointer"
+    >
       {/* Header row: judul + tanggal · durasi, tag di kanan */}
       <div className="flex items-start justify-between gap-2">
         <div className="flex flex-col min-w-0">
@@ -466,26 +496,21 @@ function MobileEntryCard({ entry, onEdit, onRequestDelete }) {
             <span className="text-[11px] text-[#777985]">Paham {e.paham}/5</span>
           </div>
 
-          {/* Jumlah sumber */}
+          {/* Jumlah sumber (detail lengkap ada di halaman entri) */}
           {e.sumber.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setShowSumber((v) => !v)}
-              aria-expanded={showSumber}
-              className="inline-flex items-center gap-0.5 text-[#777985] hover:text-[#111116] transition-colors"
-            >
+            <span className="inline-flex items-center gap-0.5 text-[#777985]">
               <LinkIcon className="w-3.5 h-3.5" />
               <span className="text-[11px] font-medium">{e.sumber.length} sumber</span>
-            </button>
+            </span>
           )}
         </div>
 
-        {/* Tombol aksi: ubah / hapus */}
+        {/* Tombol aksi: ubah / hapus + penanda buka detail */}
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             aria-label={`Ubah entri ${e.judul}`}
             type="button"
-            onClick={() => onEdit(e)}
+            onClick={stop(() => onEdit(e))}
             className="w-7 h-7 rounded-full bg-[#F2F3F8] text-[#777985] hover:text-[#111116] hover:bg-[#E8E9F0] flex items-center justify-center transition-colors active:scale-95"
           >
             <PencilIcon className="w-3.5 h-3.5" />
@@ -493,140 +518,139 @@ function MobileEntryCard({ entry, onEdit, onRequestDelete }) {
           <button
             aria-label={`Hapus entri ${e.judul}`}
             type="button"
-            onClick={() => onRequestDelete(e)}
+            onClick={stop(() => onRequestDelete(e))}
             className="w-7 h-7 rounded-full bg-[#F2F3F8] text-[#777985] hover:text-[#BA1A1A] hover:bg-[#FFDAD6] flex items-center justify-center transition-colors active:scale-95"
           >
             <TrashIcon className="w-3.5 h-3.5" />
           </button>
+          <span className="w-7 h-7 rounded-full bg-[#F2F3F8] text-[#777985] group-hover:bg-[#080812] group-hover:text-white flex items-center justify-center transition-colors">
+            <ChevronRightIcon className="w-3.5 h-3.5" />
+          </span>
         </div>
       </div>
-
-      {/* Baris sumber (muncul saat "N sumber" diklik) */}
-      {showSumber && e.sumber.length > 0 && (
-        <div className="w-full flex flex-wrap items-center gap-1.5 pt-3 mt-3 border-t border-[#F2F3F8]">
-          <span className="text-[11px] font-semibold text-[#777985] mr-1">Sumber belajar:</span>
-          {e.sumber.map((s, i) => (
-            <a
-              key={i}
-              href={s}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 bg-[#F8F8FB] border border-[#D8D9E0] text-[11px] font-medium text-[#111116] px-2.5 py-1 rounded-full hover:bg-[#F2F3F8] transition"
-            >
-              <LinkIcon className="w-3 h-3" />
-              <span className="max-w-[180px] truncate">{s.replace(/^https?:\/\//, '')}</span>
-            </a>
-          ))}
-        </div>
-      )}
     </article>
   );
 }
 
-/* ---------- Kartu entri horizontal desktop (entri.html, tidak berubah) ---------- */
-function EntryCard({ entry, onEdit, onRequestDelete }) {
+/* ---------- Kartu entri horizontal desktop (entri.html) ---------- */
+function EntryCard({ entry, onOpen, onEdit, onRequestDelete }) {
   const e = entry;
-  const [showSumber, setShowSumber] = useState(false);
+  const open = () => onOpen(e);
+  const stop = (fn) => (ev) => {
+    ev.stopPropagation();
+    fn();
+  };
 
   return (
-    <article className="bg-[#F8F8FB] hover:bg-[#F2F3F8] transition-all duration-200 rounded-[22px] p-5 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 border border-[#F0F1F6] shadow-sm hover:shadow">
-      {/* Kiri: judul + tanggal · durasi */}
-      <div className="lg:w-[26%] shrink-0">
-        <div className="text-[17px] font-bold text-[#111116] leading-snug">{e.judul}</div>
-        <div className="text-xs text-[#777985] font-medium mt-1 flex items-center gap-1.5">
-          <span>{dateLabel(e.tanggal)}</span>
-          <span className="w-1 h-1 rounded-full bg-[#D8D9E0]" />
-          <span className="font-semibold text-[#111116]">{formatShort(e.durasi)}</span>
-        </div>
-      </div>
-
-      {/* Tengah: cuplikan + tag */}
-      <div className="flex-1 lg:px-4 min-w-0 w-full">
-        <p className="text-xs text-[#777985] line-clamp-2 leading-relaxed">{e.dipelajari}</p>
-        <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
-          {e.tags.map((t) => (
-            <span
-              key={t}
-              className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#080812] text-white"
-            >
-              {t}
-            </span>
-          ))}
-        </div>
-      </div>
-
-      {/* Kanan: status, paham, sumber, aksi */}
-      <div className="flex items-center justify-between lg:justify-end gap-3.5 w-full lg:w-auto shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-[#E8E9F0]">
-        <span className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs whitespace-nowrap ${statusClass(e.status)}`}>
-          {e.status === 'Mau diulang' && <RefreshIcon />}
-          <span className={e.status === 'Sedang dipelajari' ? 'font-semibold' : 'font-medium'}>{e.status}</span>
-        </span>
-
-        <div className="flex flex-col items-center">
-          <div className="flex items-center gap-1">
-            {[1, 2, 3, 4, 5].map((n) => (
+    <article
+      role="button"
+      tabIndex={0}
+      aria-label={`Buka detail ${e.judul}`}
+      onClick={open}
+      onKeyDown={(ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          open();
+        }
+      }}
+      className="group relative bg-white hover:bg-[#FBFBFD] border border-[#EDEEF4] hover:border-[#D8D9E0] rounded-[22px] px-5 py-4 shadow-[0_2px_10px_rgba(17,17,22,0.03)] hover:shadow-[0_10px_26px_rgba(17,17,22,0.06)] transition-all duration-200 cursor-pointer"
+    >
+      <div className="flex items-start gap-4">
+        {/* Kiri: judul, tag, metadata, cuplikan */}
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+            <h2 className="text-base font-bold text-[#111116] leading-snug truncate max-w-full">
+              {e.judul}
+            </h2>
+            {e.tags.slice(0, 3).map((t) => (
               <span
-                key={n}
-                className={`w-2 h-2 rounded-full ${n <= e.paham ? 'bg-[#111116]' : 'bg-[#D8D9E0]'}`}
-              />
+                key={t}
+                className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#080812] text-white"
+              >
+                {t}
+              </span>
             ))}
+            {e.tags.length > 3 && (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#F2F3F8] text-[#777985]">
+                +{e.tags.length - 3}
+              </span>
+            )}
           </div>
-          <span className="text-[10px] text-[#777985] font-medium mt-0.5">Paham {e.paham}/5</span>
+
+          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[11px] font-medium text-[#777985]">
+            <span>{dateLabel(e.tanggal)}</span>
+            <span className="w-1 h-1 rounded-full bg-[#D8D9E0]" />
+            <span className="font-semibold text-[#111116]">{formatShort(e.durasi)}</span>
+            <span className="w-1 h-1 rounded-full bg-[#D8D9E0]" />
+            <span
+              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] ${statusClass(e.status)}`}
+            >
+              {e.status === 'Mau diulang' && <RefreshIcon />}
+              <span className={e.status === 'Sedang dipelajari' ? 'font-semibold' : 'font-medium'}>
+                {e.status}
+              </span>
+            </span>
+            {e.sumber.length > 0 && (
+              <>
+                <span className="w-1 h-1 rounded-full bg-[#D8D9E0]" />
+                <span className="inline-flex items-center gap-1">
+                  <LinkIcon className="w-3.5 h-3.5" />
+                  {e.sumber.length} sumber
+                </span>
+              </>
+            )}
+          </div>
+
+          <p className="mt-2 text-xs text-[#5B5D6B] line-clamp-2 leading-relaxed">{e.dipelajari}</p>
         </div>
 
-        {e.sumber.length > 0 && (
-          <button
-            type="button"
-            onClick={() => setShowSumber((v) => !v)}
-            aria-expanded={showSumber}
-            title={showSumber ? 'Sembunyikan sumber' : 'Lihat sumber belajar'}
-            className="flex items-center gap-1 text-xs text-[#777985] bg-white px-2.5 py-1 rounded-full border border-[#D8D9E0] hover:text-[#111116] transition"
-          >
-            <LinkIcon className="w-3.5 h-3.5" />
-            <span className="font-medium whitespace-nowrap">{e.sumber.length} sumber</span>
-          </button>
-        )}
+        {/* Kanan: tingkat paham + aksi, dipisah garis tipis */}
+        <div className="shrink-0 flex items-center gap-3 pl-4 border-l border-[#F2F3F8]">
+          <div className="hidden lg:flex flex-col items-end gap-1">
+            <div
+              className="flex items-center gap-1"
+              aria-label={`Tingkat paham ${e.paham} dari 5`}
+            >
+              {[1, 2, 3, 4, 5].map((n) => (
+                <span
+                  key={n}
+                  className={`w-2 h-2 rounded-full ${n <= e.paham ? 'bg-[#111116]' : 'bg-[#D8D9E0]'}`}
+                />
+              ))}
+            </div>
+            <span className="text-[10px] text-[#777985] font-medium whitespace-nowrap">
+              Paham {e.paham}/5
+            </span>
+          </div>
 
-        <div className="flex items-center gap-1.5 ml-1">
-          <button
-            title="Edit entri"
-            aria-label={`Ubah entri ${e.judul}`}
-            type="button"
-            onClick={() => onEdit(e)}
-            className="w-8 h-8 rounded-full border border-[#D8D9E0] bg-white hover:bg-[#F2F3F8] text-[#111116] flex items-center justify-center transition"
-          >
-            <PencilIcon />
-          </button>
-          <button
-            title="Hapus entri"
-            aria-label={`Hapus entri ${e.judul}`}
-            type="button"
-            onClick={() => onRequestDelete(e)}
-            className="w-8 h-8 rounded-full border border-[#D8D9E0] bg-white hover:bg-rose-50 hover:border-rose-200 hover:text-rose-600 text-[#777985] flex items-center justify-center transition"
-          >
-            <TrashIcon />
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              title="Edit entri"
+              aria-label={`Ubah entri ${e.judul}`}
+              type="button"
+              onClick={stop(() => onEdit(e))}
+              className="w-8 h-8 rounded-full border border-[#D8D9E0] bg-white hover:bg-[#F2F3F8] text-[#111116] flex items-center justify-center transition"
+            >
+              <PencilIcon />
+            </button>
+            <button
+              title="Hapus entri"
+              aria-label={`Hapus entri ${e.judul}`}
+              type="button"
+              onClick={stop(() => onRequestDelete(e))}
+              className="w-8 h-8 rounded-full border border-[#D8D9E0] bg-white hover:bg-rose-50 hover:border-rose-200 hover:text-rose-600 text-[#777985] flex items-center justify-center transition"
+            >
+              <TrashIcon />
+            </button>
+            <span
+              aria-hidden="true"
+              className="w-8 h-8 rounded-full bg-[#F2F3F8] text-[#777985] group-hover:bg-[#080812] group-hover:text-white flex items-center justify-center transition-colors"
+            >
+              <ChevronRightIcon />
+            </span>
+          </div>
         </div>
       </div>
-
-      {/* Baris sumber */}
-      {showSumber && e.sumber.length > 0 && (
-        <div className="w-full flex flex-wrap items-center gap-1.5 pt-3 border-t border-[#E8E9F0]">
-          <span className="text-[11px] font-semibold text-[#777985] mr-1">Sumber belajar:</span>
-          {e.sumber.map((s, i) => (
-            <a
-              key={i}
-              href={s}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 bg-white border border-[#D8D9E0] text-[11px] font-medium text-[#111116] px-2.5 py-1 rounded-full hover:bg-[#F2F3F8] transition"
-            >
-              <LinkIcon className="w-3 h-3" />
-              <span className="max-w-[220px] truncate">{s.replace(/^https?:\/\//, '')}</span>
-            </a>
-          ))}
-        </div>
-      )}
     </article>
   );
 }
@@ -706,6 +730,14 @@ function toISOof(d) {
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
+}
+
+function ChevronRightIcon({ className = 'w-3.5 h-3.5' }) {
+  return (
+    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+    </svg>
+  );
 }
 
 function CloseIconMobile() {
