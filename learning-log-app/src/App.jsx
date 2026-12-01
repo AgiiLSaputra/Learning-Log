@@ -4,6 +4,7 @@ import Dashboard from './components/Dashboard.jsx';
 import EntriesPage from './components/EntriesPage.jsx';
 import EntryDetail from './components/EntryDetail.jsx';
 import GroupsPage from './components/GroupsPage.jsx';
+import ChecklistPage from './components/ChecklistPage.jsx';
 import EntryForm from './components/EntryForm.jsx';
 import ConfirmDialog from './components/ConfirmDialog.jsx';
 import {
@@ -11,9 +12,11 @@ import {
   DashboardIcon,
   BookIcon,
   FolderIcon,
+  ChecklistIcon,
   NavGridIcon,
   NavBookIcon,
   NavFolderIcon,
+  NavChecklistIcon,
   NavPlusIcon,
 } from './components/icons.jsx';
 
@@ -23,6 +26,8 @@ import {
 //   #/entries/:id → detail satu catatan
 //   #/groups      → daftar kelompok
 //   #/groups/:id  → isi satu kelompok
+//   #/checklists  → daftar checklist proyek
+//   #/checklists/:id → poin satu checklist
 function readRoute() {
   const raw = window.location.hash.replace(/^#\/?/, '');
   const [section, id] = raw.split('/');
@@ -36,6 +41,11 @@ function readRoute() {
     if (id && Number.isInteger(n) && n > 0) return { name: 'group', id: n };
     return { name: 'groups' };
   }
+  if (section === 'checklists') {
+    const n = Number(id);
+    if (id && Number.isInteger(n) && n > 0) return { name: 'checklist', id: n };
+    return { name: 'checklists' };
+  }
   return { name: 'dashboard' };
 }
 
@@ -43,6 +53,7 @@ export default function App() {
   // Mulai kosong — entri diisi oleh pengguna, tersimpan di PostgreSQL
   const [entries, setEntries] = useState([]);
   const [groups, setGroups] = useState([]);
+  const [checklists, setChecklists] = useState([]);
   const [loadingDb, setLoadingDb] = useState(true);
   const [dbError, setDbError] = useState('');
   const [route, setRoute] = useState(readRoute);
@@ -52,6 +63,7 @@ export default function App() {
   const [editing, setEditing] = useState(null); // null = baru
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteGroupTarget, setDeleteGroupTarget] = useState(null);
+  const [deleteChecklistTarget, setDeleteChecklistTarget] = useState(null);
   const [actionError, setActionError] = useState('');
 
   // Muat entri dari database via backend saat aplikasi dibuka
@@ -82,6 +94,22 @@ export default function App() {
       .list()
       .then((list) => {
         if (alive) setGroups(list);
+      })
+      .catch(() => {
+        /* error koneksi sudah ditampilkan dari pemuatan entri */
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Muat checklist proyek beserta poin-poinnya
+  useEffect(() => {
+    let alive = true;
+    api.checklists
+      .list()
+      .then((list) => {
+        if (alive) setChecklists(list);
       })
       .catch(() => {
         /* error koneksi sudah ditampilkan dari pemuatan entri */
@@ -214,10 +242,80 @@ export default function App() {
     return updated;
   };
 
+  // ===== Checklist proyek =====
+  // Buat checklist baru — poin-poinnya ditambahkan di halaman detail
+  const createChecklist = async (nama) => {
+    const created = await api.checklists.create({ nama });
+    setChecklists((prev) => [...prev, created]);
+    return created;
+  };
+
+  const requestDeleteChecklist = (checklist) => setDeleteChecklistTarget(checklist);
+
+  const confirmDeleteChecklist = async () => {
+    const checklist = deleteChecklistTarget;
+    if (!checklist) return;
+    try {
+      await api.checklists.remove(checklist.id);
+      setChecklists((prev) => prev.filter((c) => c.id !== checklist.id));
+      if (route.name === 'checklist' && route.id === checklist.id) go('#/checklists');
+      setActionError('');
+    } catch (err) {
+      setActionError(`Gagal menghapus checklist: ${err.message}`);
+    } finally {
+      setDeleteChecklistTarget(null);
+    }
+  };
+
+  // Ganti satu poin di dalam checklist tertentu (tanpa memuat ulang semua)
+  const replaceChecklistItem = (checklistId, item) => {
+    setChecklists((prev) =>
+      prev.map((c) =>
+        c.id === checklistId
+          ? { ...c, items: c.items.map((i) => (i.id === item.id ? item : i)) }
+          : c,
+      ),
+    );
+  };
+
+  const addChecklistItem = async (checklistId, teks) => {
+    const item = await api.checklists.addItem(checklistId, { teks });
+    setChecklists((prev) =>
+      prev.map((c) => (c.id === checklistId ? { ...c, items: [...c.items, item] } : c)),
+    );
+    return item;
+  };
+
+  // Centang / batalkan centang satu poin
+  const toggleChecklistItem = async (checklistId, item) => {
+    const updated = await api.checklists.updateItem(item.id, { selesai: !item.selesai });
+    replaceChecklistItem(checklistId, updated);
+    return updated;
+  };
+
+  const deleteChecklistItem = async (checklistId, itemId) => {
+    await api.checklists.removeItem(itemId);
+    setChecklists((prev) =>
+      prev.map((c) =>
+        c.id === checklistId
+          ? { ...c, items: c.items.filter((i) => i.id !== itemId) }
+          : c,
+      ),
+    );
+  };
+
+  // Hapus semua centang — dipakai saat mulai proyek baru
+  const resetChecklist = async (checklistId) => {
+    const updated = await api.checklists.reset(checklistId);
+    setChecklists((prev) => prev.map((c) => (c.id === checklistId ? updated : c)));
+    return updated;
+  };
+
   const isDashboard = route.name === 'dashboard';
   const isEntryDetail = route.name === 'entry';
   const isEntries = route.name === 'entries' || isEntryDetail;
   const isGroups = route.name === 'groups' || route.name === 'group';
+  const isChecklists = route.name === 'checklists' || route.name === 'checklist';
 
   return (
     <div className="relative overflow-x-hidden antialiased min-h-screen flex flex-col">
@@ -333,6 +431,20 @@ export default function App() {
               >
                 <FolderIcon />
               </button>
+              <button
+                aria-label="Checklist"
+                title="Checklist"
+                type="button"
+                aria-current={isChecklists ? 'page' : undefined}
+                onClick={() => go('#/checklists')}
+                className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${
+                  isChecklists
+                    ? 'bg-onyx text-white shadow-md hover:scale-105'
+                    : 'text-muted hover:text-charcoal hover:bg-[#F2F3F8]'
+                }`}
+              >
+                <ChecklistIcon />
+              </button>
             </nav>
           </aside>
 
@@ -370,6 +482,24 @@ export default function App() {
                   onOpenEntry={(entry) => go(`#/entries/${entry.id}`)}
                   onAddEntry={openNewForm}
                 />
+              ) : isChecklists ? (
+                <ChecklistPage
+                  checklists={checklists}
+                  loading={loadingDb}
+                  activeChecklist={
+                    route.name === 'checklist'
+                      ? checklists.find((c) => c.id === route.id) || null
+                      : null
+                  }
+                  onCreateChecklist={createChecklist}
+                  onDeleteChecklist={requestDeleteChecklist}
+                  onAddItem={addChecklistItem}
+                  onToggleItem={toggleChecklistItem}
+                  onDeleteItem={deleteChecklistItem}
+                  onResetChecklist={resetChecklist}
+                  onOpenChecklist={(c) => go(`#/checklists/${c.id}`)}
+                  onBackToList={() => go('#/checklists')}
+                />
               ) : (
                 <EntriesPage
                   entries={entries}
@@ -393,7 +523,7 @@ export default function App() {
         aria-label="Navigasi Utama"
         className="fixed bottom-5 inset-x-0 flex justify-center pointer-events-none z-30 md:hidden"
       >
-        <div className="pointer-events-auto bg-white/95 backdrop-blur-md shadow-[0_10px_25px_rgba(0,0,0,0.12)] border border-[#D8D9E0]/60 rounded-full px-3 py-1.5 flex items-center gap-5">
+        <div className="pointer-events-auto bg-white/95 backdrop-blur-md shadow-[0_10px_25px_rgba(0,0,0,0.12)] border border-[#D8D9E0]/60 rounded-full px-3 py-1.5 flex items-center gap-4">
           {/* Dashboard (aktif = lingkaran gelap) */}
           <button
             aria-label="Dashboard"
@@ -429,6 +559,18 @@ export default function App() {
             }`}
           >
             <NavFolderIcon />
+          </button>
+          {/* Checklist proyek */}
+          <button
+            aria-label="Checklist"
+            title="Checklist"
+            type="button"
+            onClick={() => go('#/checklists')}
+            className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors ${
+              isChecklists ? 'bg-[#080812] text-white shadow-sm' : 'text-[#777985] hover:text-[#111116]'
+            }`}
+          >
+            <NavChecklistIcon />
           </button>
           {/* Tambah Entri (akses cepat di mobile) */}
           <button
@@ -466,6 +608,20 @@ export default function App() {
         }
         onCancel={() => setDeleteGroupTarget(null)}
         onConfirm={confirmDeleteGroup}
+      />
+
+      {/* Dialog konfirmasi hapus checklist proyek */}
+      <ConfirmDialog
+        open={Boolean(deleteChecklistTarget)}
+        title="Hapus checklist ini?"
+        description={
+          <>
+            <span className="font-semibold">“{deleteChecklistTarget?.nama ?? ''}”</span> beserta
+            semua poin dan centangnya akan dihapus.
+          </>
+        }
+        onCancel={() => setDeleteChecklistTarget(null)}
+        onConfirm={confirmDeleteChecklist}
       />
     </div>
   );
