@@ -10,6 +10,7 @@ export default function ConfirmDialog({
   description,
   confirmLabel = 'Hapus',
   busyLabel = 'Menghapus…',
+  icon,
   onCancel,
   onConfirm,
 }) {
@@ -39,9 +40,9 @@ export default function ConfirmDialog({
       aria-labelledby="dialog-title"
     >
       <div className="w-full max-w-[390px] bg-white rounded-3xl p-7 shadow-2xl shadow-purple-950/10 flex flex-col items-center text-center sheet-enter">
-        {/* Lingkaran ikon hapus */}
+        {/* Lingkaran ikon aksi */}
         <div className="w-12 h-12 rounded-full bg-[#F2F3F8] flex items-center justify-center mb-4 text-[#111116] shadow-sm">
-          <TrashIcon className="w-6 h-6" />
+          {icon ?? <TrashIcon className="w-6 h-6" />}
         </div>
 
         {/* Judul */}
