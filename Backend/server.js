@@ -8,6 +8,13 @@
 //   GET    /api/groups    → semua kelompok + jumlah entri
 //   POST   /api/groups    → tambah kelompok
 //   DELETE /api/groups/:id → hapus kelompok (entri di dalamnya tetap ada)
+//   GET    /api/checklists → semua checklist proyek + poin-poinnya
+//   POST   /api/checklists → tambah checklist (opsional langsung dengan poin)
+//   DELETE /api/checklists/:id → hapus checklist beserta poinnya
+//   POST   /api/checklists/:id/items → tambah poin checklist
+//   POST   /api/checklists/:id/reset → hapus semua centang (proyek baru)
+//   PUT    /api/checklist-items/:id  → centang / ubah teks poin
+//   DELETE /api/checklist-items/:id  → hapus poin
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
@@ -198,6 +205,201 @@ app.delete(
     if (!Number.isInteger(id) || id <= 0) throw httpError(400, 'ID tidak valid.');
     const { rows } = await pool.query(`DELETE FROM groups WHERE id=$1 RETURNING id`, [id]);
     if (rows.length === 0) throw httpError(404, 'Kelompok tidak ditemukan.');
+    res.json({ ok: true });
+  }),
+);
+
+// ===== Checklist proyek =====
+const CHECKLIST_ITEM_FIELDS = 'id, checklist_id, teks, selesai, urutan, created_at';
+
+function rowToChecklistItem(r) {
+  return {
+    id: r.id,
+    checklistId: r.checklist_id,
+    teks: r.teks,
+    selesai: r.selesai,
+  };
+}
+
+async function loadChecklist(id) {
+  const { rows } = await pool.query(
+    'SELECT id, nama, created_at FROM checklists WHERE id=$1',
+    [id],
+  );
+  if (rows.length === 0) return null;
+  const { rows: items } = await pool.query(
+    `SELECT ${CHECKLIST_ITEM_FIELDS} FROM checklist_items
+     WHERE checklist_id=$1 ORDER BY urutan ASC, id ASC`,
+    [id],
+  );
+  return {
+    id: rows[0].id,
+    nama: rows[0].nama,
+    createdAt: new Date(rows[0].created_at).getTime(),
+    items: items.map(rowToChecklistItem),
+  };
+}
+
+async function loadAllChecklists() {
+  const { rows: lists } = await pool.query(
+    'SELECT id, nama, created_at FROM checklists ORDER BY created_at ASC',
+  );
+  const { rows: items } = await pool.query(
+    `SELECT ${CHECKLIST_ITEM_FIELDS} FROM checklist_items ORDER BY urutan ASC, id ASC`,
+  );
+  const byId = new Map(
+    lists.map((r) => [
+      r.id,
+      {
+        id: r.id,
+        nama: r.nama,
+        createdAt: new Date(r.created_at).getTime(),
+        items: [],
+      },
+    ]),
+  );
+  items.forEach((r) => {
+    const list = byId.get(r.checklist_id);
+    if (list) list.items.push(rowToChecklistItem(r));
+  });
+  return [...byId.values()];
+}
+
+// Semua checklist + poinnya
+app.get(
+  '/api/checklists',
+  h(async (_req, res) => {
+    res.json(await loadAllChecklists());
+  }),
+);
+
+// Tambah checklist — boleh sekaligus mengirim daftar poin awal
+app.post(
+  '/api/checklists',
+  h(async (req, res) => {
+    const nama = String(req.body?.nama ?? '').trim();
+    if (!nama) throw httpError(400, 'Nama checklist wajib diisi.');
+    const items = Array.isArray(req.body?.items)
+      ? req.body.items.map((t) => String(t).trim()).filter(Boolean)
+      : [];
+
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows } = await client.query(
+        'INSERT INTO checklists (nama) VALUES ($1) RETURNING id',
+        [nama],
+      );
+      const id = rows[0].id;
+      for (let i = 0; i < items.length; i += 1) {
+        await client.query(
+          'INSERT INTO checklist_items (checklist_id, teks, urutan) VALUES ($1, $2, $3)',
+          [id, items[i], i],
+        );
+      }
+      await client.query('COMMIT');
+      res.status(201).json(await loadChecklist(id));
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }),
+);
+
+// Hapus checklist — poin-poinnya ikut terhapus lewat ON DELETE CASCADE
+app.delete(
+  '/api/checklists/:id',
+  h(async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) throw httpError(400, 'ID tidak valid.');
+    const { rows } = await pool.query('DELETE FROM checklists WHERE id=$1 RETURNING id', [id]);
+    if (rows.length === 0) throw httpError(404, 'Checklist tidak ditemukan.');
+    res.json({ ok: true });
+  }),
+);
+
+// Tambah satu poin ke checklist
+app.post(
+  '/api/checklists/:id/items',
+  h(async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) throw httpError(400, 'ID tidak valid.');
+    const teks = String(req.body?.teks ?? '').trim();
+    if (!teks) throw httpError(400, 'Teks poin checklist wajib diisi.');
+
+    const cek = await pool.query('SELECT 1 FROM checklists WHERE id=$1', [id]);
+    if (cek.rows.length === 0) throw httpError(404, 'Checklist tidak ditemukan.');
+
+    const { rows: urut } = await pool.query(
+      'SELECT COALESCE(MAX(urutan), -1) + 1 AS next FROM checklist_items WHERE checklist_id=$1',
+      [id],
+    );
+    const { rows } = await pool.query(
+      `INSERT INTO checklist_items (checklist_id, teks, urutan)
+       VALUES ($1, $2, $3) RETURNING ${CHECKLIST_ITEM_FIELDS}`,
+      [id, teks, urut[0].next],
+    );
+    res.status(201).json(rowToChecklistItem(rows[0]));
+  }),
+);
+
+// Reset semua centang — dipakai saat mulai proyek baru
+app.post(
+  '/api/checklists/:id/reset',
+  h(async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) throw httpError(400, 'ID tidak valid.');
+    const cek = await pool.query('SELECT 1 FROM checklists WHERE id=$1', [id]);
+    if (cek.rows.length === 0) throw httpError(404, 'Checklist tidak ditemukan.');
+    await pool.query('UPDATE checklist_items SET selesai=false WHERE checklist_id=$1', [id]);
+    res.json(await loadChecklist(id));
+  }),
+);
+
+// Centang / batalkan centang, atau ubah teks poin
+app.put(
+  '/api/checklist-items/:id',
+  h(async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) throw httpError(400, 'ID tidak valid.');
+
+    const sets = [];
+    const values = [id];
+    if (req.body?.teks !== undefined) {
+      const teks = String(req.body.teks).trim();
+      if (!teks) throw httpError(400, 'Teks poin checklist wajib diisi.');
+      values.push(teks);
+      sets.push(`teks=$${values.length}`);
+    }
+    if (req.body?.selesai !== undefined) {
+      values.push(req.body.selesai === true || req.body.selesai === 'true');
+      sets.push(`selesai=$${values.length}`);
+    }
+    if (sets.length === 0) throw httpError(400, 'Tidak ada perubahan yang dikirim.');
+
+    const { rows } = await pool.query(
+      `UPDATE checklist_items SET ${sets.join(', ')} WHERE id=$1
+       RETURNING ${CHECKLIST_ITEM_FIELDS}`,
+      values,
+    );
+    if (rows.length === 0) throw httpError(404, 'Poin checklist tidak ditemukan.');
+    res.json(rowToChecklistItem(rows[0]));
+  }),
+);
+
+// Hapus satu poin checklist
+app.delete(
+  '/api/checklist-items/:id',
+  h(async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) throw httpError(400, 'ID tidak valid.');
+    const { rows } = await pool.query(
+      'DELETE FROM checklist_items WHERE id=$1 RETURNING id',
+      [id],
+    );
+    if (rows.length === 0) throw httpError(404, 'Poin checklist tidak ditemukan.');
     res.json({ ok: true });
   }),
 );
