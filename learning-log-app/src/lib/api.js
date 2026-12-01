@@ -35,4 +35,10 @@ export const api = {
   update: (id, data) => http(`/entries/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   // Hapus entri berdasarkan id
   remove: (id) => http(`/entries/${id}`, { method: 'DELETE' }),
+  // Kelompok belajar: daftar + jumlah entri, tambah, hapus
+  groups: {
+    list: () => http('/groups'),
+    create: (data) => http('/groups', { method: 'POST', body: JSON.stringify(data) }),
+    remove: (id) => http(`/groups/${id}`, { method: 'DELETE' }),
+  },
 };
