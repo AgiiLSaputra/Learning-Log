@@ -3,7 +3,16 @@
 import { useEffect, useState } from 'react';
 import { TrashIcon } from './icons.jsx';
 
-export default function ConfirmDialog({ open, judul = '', onCancel, onConfirm }) {
+export default function ConfirmDialog({
+  open,
+  judul = '',
+  title = 'Hapus entri ini?',
+  description,
+  confirmLabel = 'Hapus',
+  busyLabel = 'Menghapus…',
+  onCancel,
+  onConfirm,
+}) {
   const [menghapus, setMenghapus] = useState(false);
 
   // Reset state tiap kali dialog dibuka ulang
@@ -37,12 +46,16 @@ export default function ConfirmDialog({ open, judul = '', onCancel, onConfirm })
 
         {/* Judul */}
         <h2 id="dialog-title" className="text-xl font-bold tracking-tight text-[#111116] mb-2">
-          Hapus entri ini?
+          {title}
         </h2>
 
         {/* Deskripsi */}
         <p className="text-sm leading-relaxed text-[#777985] max-w-[300px] mb-7">
-          <span className="font-semibold">“{judul}”</span> akan dihapus dari catatan belajarmu.
+          {description ?? (
+            <>
+              <span className="font-semibold">“{judul}”</span> akan dihapus dari catatan belajarmu.
+            </>
+          )}
         </p>
 
         {/* Baris tombol: tanpa warna merah, persis referensi */}
@@ -60,7 +73,7 @@ export default function ConfirmDialog({ open, judul = '', onCancel, onConfirm })
             disabled={menghapus}
             className="flex-1 py-2.5 px-5 rounded-full bg-[#080812] text-white text-sm font-semibold shadow-sm hover:opacity-90 active:scale-95 transition"
           >
-            {menghapus ? <span className="inline-block animate-pulse">Menghapus…</span> : 'Hapus'}
+            {menghapus ? <span className="inline-block animate-pulse">{busyLabel}</span> : confirmLabel}
           </button>
         </div>
       </div>
