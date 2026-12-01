@@ -2,21 +2,57 @@ import { useEffect, useState } from 'react';
 import { api } from './lib/api.js';
 import Dashboard from './components/Dashboard.jsx';
 import EntriesPage from './components/EntriesPage.jsx';
+import EntryDetail from './components/EntryDetail.jsx';
+import GroupsPage from './components/GroupsPage.jsx';
 import EntryForm from './components/EntryForm.jsx';
 import ConfirmDialog from './components/ConfirmDialog.jsx';
-import { SearchIcon, DashboardIcon, BookIcon, NavGridIcon, NavBookIcon, NavPlusIcon } from './components/icons.jsx';
+import {
+  SearchIcon,
+  DashboardIcon,
+  BookIcon,
+  FolderIcon,
+  NavGridIcon,
+  NavBookIcon,
+  NavFolderIcon,
+  NavPlusIcon,
+} from './components/icons.jsx';
+
+// Rute sederhana berbasis hash (tanpa library):
+//   #/            → dashboard
+//   #/entries     → daftar catatan
+//   #/entries/:id → detail satu catatan
+//   #/groups      → daftar kelompok
+//   #/groups/:id  → isi satu kelompok
+function readRoute() {
+  const raw = window.location.hash.replace(/^#\/?/, '');
+  const [section, id] = raw.split('/');
+  if (section === 'entries') {
+    const n = Number(id);
+    if (id && Number.isInteger(n) && n > 0) return { name: 'entry', id: n };
+    return { name: 'entries' };
+  }
+  if (section === 'groups') {
+    const n = Number(id);
+    if (id && Number.isInteger(n) && n > 0) return { name: 'group', id: n };
+    return { name: 'groups' };
+  }
+  return { name: 'dashboard' };
+}
 
 export default function App() {
   // Mulai kosong — entri diisi oleh pengguna, tersimpan di PostgreSQL
   const [entries, setEntries] = useState([]);
+  const [groups, setGroups] = useState([]);
   const [loadingDb, setLoadingDb] = useState(true);
   const [dbError, setDbError] = useState('');
-  const [page, setPage] = useState('dashboard');
+  const [route, setRoute] = useState(readRoute);
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState({ tag: '', status: '', range: 'all' });
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState(null); // null = baru
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteGroupTarget, setDeleteGroupTarget] = useState(null);
+  const [actionError, setActionError] = useState('');
 
   // Muat entri dari database via backend saat aplikasi dibuka
   useEffect(() => {
@@ -39,6 +75,46 @@ export default function App() {
     };
   }, []);
 
+  // Muat daftar kelompok belajar
+  useEffect(() => {
+    let alive = true;
+    api.groups
+      .list()
+      .then((list) => {
+        if (alive) setGroups(list);
+      })
+      .catch(() => {
+        /* error koneksi sudah ditampilkan dari pemuatan entri */
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Sinkronkan rute dengan hash URL agar tombol back browser ikut bekerja
+  useEffect(() => {
+    const onHashChange = () => setRoute(readRoute());
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  // Setiap pindah halaman mulai dari atas, supaya detail entri tidak
+  // terbuka dalam posisi scroll dari halaman sebelumnya
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, [route.name, route.id]);
+
+  // Pindah halaman = ubah hash. Hash yang sama tidak memicu hashchange,
+  // jadi route di-set langsung untuk kasus itu.
+  const go = (hash) => {
+    setActionError('');
+    if (window.location.hash === hash) {
+      setRoute(readRoute());
+      return;
+    }
+    window.location.hash = hash;
+  };
+
   // Fokus pada tanggal default: entri baru selalu pakai tanggal hari ini
   const openNewForm = () => {
     setEditing(null);
@@ -53,7 +129,7 @@ export default function App() {
   const handleSearch = (value) => {
     setQuery(value);
     // Mengetik di pencarian langsung membawa pengguna ke daftar entri
-    if (value && page === 'dashboard') setPage('entries');
+    if (value && route.name === 'dashboard') go('#/entries');
   };
 
   // Simpan entri ke database (tambah baru / ubah)
@@ -68,9 +144,10 @@ export default function App() {
       }
       setEditing(null);
       setFormOpen(false);
+      setActionError('');
     } catch (err) {
       // Form tetap terbuka agar isian tidak hilang
-      alert(`Gagal menyimpan entri: ${err.message}`);
+      setActionError(`Gagal menyimpan entri: ${err.message}`);
     }
   };
 
@@ -79,14 +156,68 @@ export default function App() {
     try {
       await api.remove(deleteTarget.id);
       setEntries((prev) => prev.filter((e) => e.id !== deleteTarget.id));
+      // Jika entri yang dihapus sedang dibuka di halaman detail, kembali ke daftar
+      if (route.name === 'entry' && route.id === deleteTarget.id) go('#/entries');
       setDeleteTarget(null);
+      setActionError('');
     } catch (err) {
       setDeleteTarget(null);
-      alert(`Gagal menghapus entri: ${err.message}`);
+      setActionError(`Gagal menghapus entri: ${err.message}`);
     }
   };
 
-  const isDashboard = page === 'dashboard';
+  // ===== Kelompok belajar =====
+  // Buat kelompok baru — daftar diperbarui langsung tanpa memuat ulang halaman
+  const createGroup = async (nama) => {
+    const created = await api.groups.create({ nama });
+    setGroups((prev) => [...prev, created]);
+    return created;
+  };
+
+  // Hapus kelompok memakai dialog aplikasi (bukan confirm bawaan browser);
+  // entri di dalamnya tetap tersimpan (menjadi tanpa kelompok)
+  const requestDeleteGroup = (group) => setDeleteGroupTarget(group);
+
+  const confirmDeleteGroup = async () => {
+    const group = deleteGroupTarget;
+    if (!group) return;
+    try {
+      await api.groups.remove(group.id);
+      setGroups((prev) => prev.filter((g) => g.id !== group.id));
+      setEntries((prev) =>
+        prev.map((e) => (e.group_id === group.id ? { ...e, group_id: null } : e)),
+      );
+      if (route.name === 'group' && route.id === group.id) go('#/groups');
+      setActionError('');
+    } catch (err) {
+      setActionError(`Gagal menghapus kelompok: ${err.message}`);
+    } finally {
+      setDeleteGroupTarget(null);
+    }
+  };
+
+  // Masukkan / keluarkan entri dari sebuah kelompok (groupId null = keluarkan)
+  const assignEntryToGroup = async (entry, groupId) => {
+    const updated = await api.update(entry.id, {
+      judul: entry.judul,
+      tanggal: entry.tanggal,
+      durasi: entry.durasi,
+      sumber: entry.sumber,
+      status: entry.status,
+      paham: entry.paham,
+      dipelajari: entry.dipelajari,
+      bingung: entry.bingung,
+      tags: entry.tags,
+      group_id: groupId,
+    });
+    setEntries((prev) => prev.map((e) => (e.id === updated.id ? updated : e)));
+    return updated;
+  };
+
+  const isDashboard = route.name === 'dashboard';
+  const isEntryDetail = route.name === 'entry';
+  const isEntries = route.name === 'entries' || isEntryDetail;
+  const isGroups = route.name === 'groups' || route.name === 'group';
 
   return (
     <div className="relative overflow-x-hidden antialiased min-h-screen flex flex-col">
@@ -140,6 +271,21 @@ export default function App() {
           </div>
         )}
 
+        {/* Pesan gagal aksi (pengganti alert bawaan browser) */}
+        {actionError && (
+          <div className="mt-1 mb-2 rounded-2xl bg-[#FFF4EC] border border-[#F5D3B8] px-4 py-2.5 text-xs text-[#8A4B16] font-medium flex items-center gap-3">
+            <span className="flex-1">⚠️ {actionError}</span>
+            <button
+              type="button"
+              onClick={() => setActionError('')}
+              aria-label="Tutup pesan"
+              className="shrink-0 w-6 h-6 rounded-full flex items-center justify-center hover:bg-[#F5D3B8]/50 transition-colors"
+            >
+              ×
+            </button>
+          </div>
+        )}
+
         {/* Isi: navigasi kiri ikon-only (desktop) + konten */}
         <div className="relative flex-1 flex flex-col md:grid md:grid-cols-12 gap-4 mt-3">
           {/* Navigasi samping kiri — hanya desktop (di mobile pakai pil bawah) */}
@@ -150,7 +296,7 @@ export default function App() {
                 title="Dashboard"
                 type="button"
                 aria-current={isDashboard ? 'page' : undefined}
-                onClick={() => setPage('dashboard')}
+                onClick={() => go('#/')}
                 className={`w-10 h-10 rounded-full flex items-center justify-center transition-all shadow-sm ${
                   isDashboard
                     ? 'bg-onyx text-white shadow-md hover:scale-105'
@@ -163,30 +309,67 @@ export default function App() {
                 aria-label="Daftar Entri"
                 title="Daftar Entri"
                 type="button"
-                aria-current={!isDashboard ? 'page' : undefined}
-                onClick={() => setPage('entries')}
+                aria-current={isEntries ? 'page' : undefined}
+                onClick={() => go('#/entries')}
                 className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${
-                  !isDashboard
+                  isEntries
                     ? 'bg-onyx text-white shadow-md hover:scale-105'
                     : 'text-muted hover:text-charcoal hover:bg-[#F2F3F8]'
                 }`}
               >
                 <BookIcon />
               </button>
+              <button
+                aria-label="Kelompok"
+                title="Kelompok"
+                type="button"
+                aria-current={isGroups ? 'page' : undefined}
+                onClick={() => go('#/groups')}
+                className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${
+                  isGroups
+                    ? 'bg-onyx text-white shadow-md hover:scale-105'
+                    : 'text-muted hover:text-charcoal hover:bg-[#F2F3F8]'
+                }`}
+              >
+                <FolderIcon />
+              </button>
             </nav>
-            {/* Indikator titik vertikal halus */}
-            <div className="hidden md:flex flex-col items-center gap-1.5 opacity-30">
-              <span className="w-1 h-1 rounded-full bg-charcoal" />
-              <span className="w-1 h-3 rounded-full bg-charcoal" />
-              <span className="w-1 h-1 rounded-full bg-charcoal" />
-            </div>
           </aside>
 
           {/* Konten tengah + kanan — col-span-11 seperti Dashboard.html (nav kanan sisi kiri col-1) */}
           <section className="col-span-12 md:col-span-11 relative flex flex-col justify-between pt-2">
-            <div key={page} className="page-enter flex flex-col flex-1 justify-between">
-              {isDashboard ? (
-                <Dashboard entries={entries} onGoEntries={() => setPage('entries')} />
+            <div
+              key={`${route.name}-${route.id ?? ''}`}
+              className="page-enter flex flex-col flex-1 justify-between"
+            >
+              {isEntryDetail ? (
+                <EntryDetail
+                  entry={entries.find((e) => e.id === route.id)}
+                  entries={entries}
+                  loading={loadingDb}
+                  onBack={() => go('#/entries')}
+                  onOpenEntry={(entry) => go(`#/entries/${entry.id}`)}
+                  onEdit={openEditForm}
+                  onRequestDelete={setDeleteTarget}
+                />
+              ) : isDashboard ? (
+                <Dashboard entries={entries} onGoEntries={() => go('#/entries')} />
+              ) : isGroups ? (
+                <GroupsPage
+                  entries={entries}
+                  groups={groups}
+                  loading={loadingDb}
+                  activeGroup={
+                    route.name === 'group' ? groups.find((g) => g.id === route.id) || null : null
+                  }
+                  onCreateGroup={createGroup}
+                  onDeleteGroup={requestDeleteGroup}
+                  onAssignEntry={assignEntryToGroup}
+                  onOpenGroup={(g) => go(`#/groups/${g.id}`)}
+                  onBackToGroups={() => go('#/groups')}
+                  onOpenEntry={(entry) => go(`#/entries/${entry.id}`)}
+                  onAddEntry={openNewForm}
+                />
               ) : (
                 <EntriesPage
                   entries={entries}
@@ -197,6 +380,7 @@ export default function App() {
                   onEdit={openEditForm}
                   onRequestDelete={setDeleteTarget}
                   onAdd={openNewForm}
+                  onOpen={(entry) => go(`#/entries/${entry.id}`)}
                 />
               )}
             </div>
@@ -215,7 +399,7 @@ export default function App() {
             aria-label="Dashboard"
             title="Dashboard"
             type="button"
-            onClick={() => setPage('dashboard')}
+            onClick={() => go('#/')}
             className={`w-10 h-10 rounded-full flex items-center justify-center transition-transform active:scale-95 shadow-sm ${
               isDashboard ? 'bg-[#080812] text-white' : 'text-[#777985] hover:text-[#111116]'
             }`}
@@ -227,12 +411,24 @@ export default function App() {
             aria-label="Daftar Entri"
             title="Daftar Entri"
             type="button"
-            onClick={() => setPage('entries')}
+            onClick={() => go('#/entries')}
             className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors ${
-              !isDashboard ? 'bg-[#080812] text-white shadow-sm' : 'text-[#777985] hover:text-[#111116]'
+              isEntries ? 'bg-[#080812] text-white shadow-sm' : 'text-[#777985] hover:text-[#111116]'
             }`}
           >
             <NavBookIcon />
+          </button>
+          {/* Kelompok */}
+          <button
+            aria-label="Kelompok"
+            title="Kelompok"
+            type="button"
+            onClick={() => go('#/groups')}
+            className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors ${
+              isGroups ? 'bg-[#080812] text-white shadow-sm' : 'text-[#777985] hover:text-[#111116]'
+            }`}
+          >
+            <NavFolderIcon />
           </button>
           {/* Tambah Entri (akses cepat di mobile) */}
           <button
@@ -248,7 +444,7 @@ export default function App() {
       </nav>
 
       {/* Modal form tambah/ubah entri */}
-      <EntryForm open={formOpen} initial={editing} entries={entries} onClose={() => { setFormOpen(false); setEditing(null); }} onSubmit={submitEntry} />
+      <EntryForm open={formOpen} initial={editing} entries={entries} groups={groups} onClose={() => { setFormOpen(false); setEditing(null); }} onSubmit={submitEntry} />
 
       {/* Dialog konfirmasi hapus (FR-03, K-15) */}
       <ConfirmDialog
@@ -256,6 +452,20 @@ export default function App() {
         judul={deleteTarget?.judul || ''}
         onCancel={() => setDeleteTarget(null)}
         onConfirm={confirmDelete}
+      />
+
+      {/* Dialog konfirmasi hapus kelompok — tanpa notif bawaan browser */}
+      <ConfirmDialog
+        open={Boolean(deleteGroupTarget)}
+        title="Hapus kelompok ini?"
+        description={
+          <>
+            <span className="font-semibold">“{deleteGroupTarget?.nama ?? ''}”</span> akan dihapus.
+            Entri di dalamnya tetap tersimpan tanpa kelompok.
+          </>
+        }
+        onCancel={() => setDeleteGroupTarget(null)}
+        onConfirm={confirmDeleteGroup}
       />
     </div>
   );
