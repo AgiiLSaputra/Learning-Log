@@ -30,3 +30,25 @@ ALTER TABLE entries ADD COLUMN IF NOT EXISTS group_id INTEGER REFERENCES groups(
 -- Index agar daftar entri (urut tanggal terbaru) cepat
 CREATE INDEX IF NOT EXISTS entries_tanggal_idx ON entries (tanggal DESC);
 CREATE INDEX IF NOT EXISTS entries_group_id_idx ON entries (group_id);
+
+-- ===== Checklist proyek =====
+-- Contoh: checklist "Software Security" berisi poin-poin keamanan.
+-- Tiap poin bisa dicentang untuk menandai apa yang sudah dikerjakan,
+-- dan bisa di-reset untuk dipakai lagi di proyek berikutnya.
+CREATE TABLE IF NOT EXISTS checklists (
+  id          SERIAL PRIMARY KEY,
+  nama        TEXT NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS checklist_items (
+  id            SERIAL PRIMARY KEY,
+  checklist_id  INTEGER NOT NULL REFERENCES checklists(id) ON DELETE CASCADE,
+  teks          TEXT NOT NULL,
+  selesai       BOOLEAN NOT NULL DEFAULT false,
+  urutan        INTEGER NOT NULL DEFAULT 0,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS checklist_items_checklist_id_idx
+  ON checklist_items (checklist_id, urutan);
