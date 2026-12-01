@@ -20,6 +20,7 @@ function kosong() {
     dipelajari: '',
     bingung: '',
     tags: [],
+    group_id: null,
   };
 }
 
@@ -35,10 +36,11 @@ function dariEntri(e) {
     dipelajari: e.dipelajari,
     bingung: e.bingung,
     tags: e.tags || [],
+    group_id: e.group_id ?? null,
   };
 }
 
-export default function EntryForm({ open, initial, entries = [], onClose, onSubmit }) {
+export default function EntryForm({ open, initial, entries = [], groups = [], onClose, onSubmit }) {
   const isEdit = Boolean(initial?.id);
   const [form, setForm] = useState(isEdit ? dariEntri(initial) : kosong());
   const [tagInput, setTagInput] = useState('');
@@ -100,6 +102,7 @@ export default function EntryForm({ open, initial, entries = [], onClose, onSubm
       dipelajari: form.dipelajari.trim(),
       bingung: form.bingung.trim(),
       tags: form.tags,
+      group_id: form.group_id ? Number(form.group_id) : null,
     });
   };
 
@@ -304,6 +307,28 @@ export default function EntryForm({ open, initial, entries = [], onClose, onSubm
                 </button>
               ))}
             </div>
+          </div>
+
+          {/* Kelompok belajar (opsional) */}
+          <div className="space-y-1.5">
+            <label className="block text-xs font-bold text-[#111116]">
+              Kelompok <span className="font-normal text-[#777985]">(opsional)</span>
+            </label>
+            <select
+              value={form.group_id ?? ''}
+              onChange={(e) => set('group_id', e.target.value ? Number(e.target.value) : null)}
+              className={`${inputCls(false)} appearance-none`}
+            >
+              <option value="">Tanpa kelompok</option>
+              {groups.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.nama}
+                </option>
+              ))}
+            </select>
+            <p className="text-[11px] text-[#777985] pl-1">
+              Kelompokkan entri ini agar mudah ditemukan lagi nanti
+            </p>
           </div>
 
           {/* Tingkat paham 1-5 */}
