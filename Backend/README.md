@@ -37,6 +37,16 @@ Server berjalan di `http://localhost:4000` (bisa diubah lewat `PORT` di `.env`).
 | POST   | /api/entries      | Tambah entri                   |
 | PUT    | /api/entries/:id  | Ubah entri                     |
 | DELETE | /api/entries/:id  | Hapus entri                    |
+| GET    | /api/groups       | Semua kelompok + jumlah entri  |
+| POST   | /api/groups       | Tambah kelompok                |
+| DELETE | /api/groups/:id   | Hapus kelompok                 |
+| GET    | /api/checklists   | Semua checklist + poinnya      |
+| POST   | /api/checklists   | Tambah checklist               |
+| DELETE | /api/checklists/:id | Hapus checklist              |
+| POST   | /api/checklists/:id/items | Tambah poin checklist   |
+| POST   | /api/checklists/:id/reset | Hapus semua centang      |
+| PUT    | /api/checklist-items/:id | Centang / ubah poin      |
+| DELETE | /api/checklist-items/:id | Hapus poin               |
 
 ## Catatan frontend
 
