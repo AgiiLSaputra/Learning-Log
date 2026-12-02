@@ -71,6 +71,27 @@ export function porsiPerTag(entries) {
     .sort((a, b) => b.menit - a.menit || a.tag.localeCompare(b.tag));
 }
 
+// Porsi belajar per kelompok fokus:
+// - Total durasi tiap kelompok dihitung dari durasi entri anggotanya
+// - Entri tanpa kelompok digabung menjadi satu baris "Tanpa kelompok"
+// Hasil: [{ id, nama, menit }] diurutkan menurun
+export function porsiPerKelompok(entries, groups = []) {
+  const menit = new Map();
+  for (const e of entries) {
+    const key = e.group_id ?? 'tanpa';
+    menit.set(key, (menit.get(key) || 0) + (e.durasi || 0));
+  }
+  const namaById = new Map(groups.map((g) => [g.id, g.nama]));
+  return Array.from(menit.entries())
+    .map(([key, m]) => ({
+      id: key,
+      nama: key === 'tanpa' ? 'Tanpa kelompok' : namaById.get(key) || 'Kelompok',
+      menit: m,
+    }))
+    .filter((p) => p.menit > 0)
+    .sort((a, b) => b.menit - a.menit || a.nama.localeCompare(b.nama));
+}
+
 // Daftar semua tag unik dari entri
 export function allTags(entries) {
   const set = new Set();
