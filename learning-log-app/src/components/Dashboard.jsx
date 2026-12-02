@@ -3,7 +3,7 @@ import {
   totalMenitMingguIni,
   topTags,
   hariBelajarMingguIni,
-  porsiPerTag,
+  porsiPerKelompok,
   formatDurasi,
   formatJamDesimal,
 } from '../lib/stats.js';
@@ -14,7 +14,7 @@ import Reveal from './Reveal.jsx';
 // Warna isi kapsul bar, dari terkecil (gelap) ke terbesar (pucat) ala referensi
 const BAR_COLORS = ['#FFFFFF', '#ECECF2', '#E2E4ED', '#D4D6E2', '#C6C8D8'];
 
-export default function Dashboard({ entries, onGoEntries }) {
+export default function Dashboard({ entries, groups = [], onGoEntries }) {
   const todayISO = toISO(new Date());
   const mulai = startOfWeekISO(todayISO);
   const akhir = addDaysISO(mulai, 6);
@@ -22,7 +22,7 @@ export default function Dashboard({ entries, onGoEntries }) {
   const menitMinggu = totalMenitMingguIni(entries, todayISO);
   const hariBelajar = hariBelajarMingguIni(entries, todayISO);
   const tags = topTags(entries, 5);
-  const porsi = porsiPerTag(entries).slice(0, 5);
+  const porsi = porsiPerKelompok(entries, groups).slice(0, 5);
   const maxMenit = porsi.length ? Math.max(...porsi.map((p) => p.menit)) : 0;
 
   return (
@@ -131,25 +131,28 @@ export default function Dashboard({ entries, onGoEntries }) {
           </div>
         </Reveal>
 
-        {/* Porsi belajar per tag */}
-        <Reveal className="bg-[#F2F3F8] rounded-[22px] p-4" delay={320} data-purpose="tag-duration-bars">
-          <h2 className="font-semibold text-sm text-[#111116]">Porsi belajar per tag</h2>
+        {/* Porsi belajar per kelompok fokus */}
+        <Reveal className="bg-[#F2F3F8] rounded-[22px] p-4" delay={320} data-purpose="group-duration-bars">
+          <h2 className="font-semibold text-sm text-[#111116]">Porsi belajar per kelompok</h2>
           <p className="text-xs text-[#777985] mb-3">Total durasi (jam)</p>
           <div className="flex flex-col gap-2.5" data-purpose="progress-bar-list">
             {porsi.map((p) => (
-              <div key={p.tag} className="flex items-center gap-3">
+              <div key={p.id} className="flex items-center gap-3">
                 <div
                   className="flex-1 bg-white/70 h-2.5 rounded-full overflow-hidden"
                   role="img"
-                  aria-label={`${p.tag} ${formatJamDesimal(p.menit)}`}
+                  aria-label={`${p.nama} ${formatJamDesimal(p.menit)}`}
                 >
                   <div
                     className="bg-[#080812] h-full rounded-full transition-all duration-500"
                     style={{ width: `${maxMenit ? Math.round((p.menit / maxMenit) * 100) : 0}%` }}
                   />
                 </div>
-                <span className="text-xs font-medium text-[#111116] w-20 text-right whitespace-nowrap">
-                  {p.tag} {formatJamDesimal(p.menit)}
+                <span
+                  className="text-xs font-medium text-[#111116] w-28 text-right whitespace-nowrap truncate"
+                  title={`${p.nama} ${formatJamDesimal(p.menit)}`}
+                >
+                  {p.nama} {formatJamDesimal(p.menit)}
                 </span>
               </div>
             ))}
@@ -231,7 +234,7 @@ export default function Dashboard({ entries, onGoEntries }) {
         </div>
       </div>
 
-      {/* Bottom Row: Ringkasan (FR-09) & Porsi belajar per tag (FR-10) */}
+      {/* Bottom Row: Ringkasan (FR-09) & Porsi belajar per kelompok fokus */}
       <div className="hidden md:flex relative z-10 flex-col lg:flex-row items-end justify-between gap-5 mt-10 md:mt-14">
         <div className="flex-1 w-full max-w-3xl" data-purpose="summary-stats-section">
           {/* Header ringkasan */}
@@ -288,22 +291,22 @@ export default function Dashboard({ entries, onGoEntries }) {
           </div>
         </div>
 
-        {/* Kartu porsi belajar per tag — bar chart kapsul (FR-10, K-10) */}
+        {/* Kartu porsi belajar per kelompok fokus — bar chart kapsul */}
         <div
           className="w-full lg:w-72 bg-cardBgAlt rounded-2xl p-4 shadow-sm border border-gray-100/70"
           data-purpose="distribution-card"
         >
           <div className="mb-3">
-            <h3 className="text-sm font-bold text-charcoal">Porsi belajar per tag</h3>
+            <h3 className="text-sm font-bold text-charcoal">Porsi belajar per kelompok</h3>
             <p className="text-xs text-muted font-medium">Total durasi (jam)</p>
           </div>
           <div className="space-y-2.5">
             {porsi.map((p, i) => (
-              <div key={p.tag} className="flex items-center justify-between text-xs">
+              <div key={p.id} className="flex items-center justify-between text-xs">
                 <div
                   className="flex-1 mr-3 h-3 bg-onyx rounded-full p-[2px] flex items-center"
                   role="img"
-                  aria-label={`${p.tag} ${formatJamDesimal(p.menit)}`}
+                  aria-label={`${p.nama} ${formatJamDesimal(p.menit)}`}
                 >
                   <div
                     className="h-full rounded-full transition-all duration-500"
@@ -313,13 +316,16 @@ export default function Dashboard({ entries, onGoEntries }) {
                     }}
                   />
                 </div>
-                <span className="text-[11px] font-bold text-charcoal w-16 text-right whitespace-nowrap">
-                  {p.tag} {formatJamDesimal(p.menit)}
+                <span
+                  className="text-[11px] font-bold text-charcoal w-28 text-right whitespace-nowrap truncate"
+                  title={`${p.nama} ${formatJamDesimal(p.menit)}`}
+                >
+                  {p.nama} {formatJamDesimal(p.menit)}
                 </span>
               </div>
             ))}
             {porsi.length === 0 && (
-              <p className="text-xs text-muted font-medium">Belum ada durasi tercatat minggu ini.</p>
+              <p className="text-xs text-muted font-medium">Belum ada durasi tercatat.</p>
             )}
           </div>
         </div>
