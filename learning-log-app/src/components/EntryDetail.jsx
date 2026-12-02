@@ -20,7 +20,18 @@ function hostOf(url) {
   }
 }
 
-export default function EntryDetail({ entry, entries = [], loading, onBack, onOpenEntry, onEdit, onRequestDelete }) {
+export default function EntryDetail({
+  entry,
+  entries = [],
+  drawings = [],
+  loading,
+  onBack,
+  onOpenEntry,
+  onEdit,
+  onRequestDelete,
+  onNewDraw,
+  onOpenDraw,
+}) {
   if (loading && !entry) {
     return (
       <main className="flex-1 flex flex-col min-w-0 relative z-10">
@@ -168,6 +179,60 @@ export default function EntryDetail({ entry, entries = [], loading, onBack, onOp
             <p className="whitespace-pre-line text-sm leading-relaxed text-[#3D3D46]">
               {entry.dipelajari}
             </p>
+          </SectionCard>
+
+          {/* Draw: kanvas gambar yang menempel di catatan ini */}
+          <SectionCard
+            title="Draw belajar"
+            badge={drawings.length ? `${drawings.length} gambar` : 'baru'}
+            delay={90}
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-2xl border border-[#EDEEF4] bg-[#FBFBFD] px-3.5 py-3">
+              <span className="w-9 h-9 rounded-full bg-white border border-[#EDEEF4] text-charcoal flex items-center justify-center shrink-0">
+                <BrushGlyph />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-bold text-charcoal">Gambar alur belajar di kanvas</p>
+                <p className="text-[11px] text-muted leading-snug mt-0.5">
+                  Pilih label → gambar → simpan. Hasil draw menempel di catatan ini.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onNewDraw}
+                className="shrink-0 inline-flex items-center justify-center gap-1.5 h-8 px-3.5 rounded-full bg-[#B8F58A] hover:bg-[#a9f074] text-[11px] font-bold text-charcoal transition-transform active:scale-95"
+              >
+                <span className="text-sm leading-none font-bold">+</span>
+                Draw baru
+              </button>
+            </div>
+
+            {drawings.length > 0 ? (
+              <ul className="mt-3 flex flex-col gap-2">
+                {drawings.map((d) => (
+                  <li key={d.id}>
+                    <button
+                      type="button"
+                      onClick={() => onOpenDraw(d)}
+                      aria-label={`Buka gambar ${d.judul}`}
+                      className="group w-full flex items-center gap-3 rounded-2xl border border-[#EDEEF4] bg-white hover:border-[#D8D9E0] hover:bg-[#FBFBFD] px-3.5 py-2.5 text-left transition-colors"
+                    >
+                      <span className="shrink-0 inline-flex items-center px-2.5 py-0.5 rounded-full bg-onyx text-white text-[10px] font-semibold">
+                        {d.label || 'Tanpa label'}
+                      </span>
+                      <span className="min-w-0 flex-1 text-xs font-semibold text-charcoal truncate">
+                        {d.judul}
+                      </span>
+                      <ChevronRightIcon className="shrink-0 text-[#C8C5CC] group-hover:text-charcoal transition-colors" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-3 text-xs text-muted italic">
+                Belum ada gambar untuk catatan ini. Mulai dari “Draw baru” di atas.
+              </p>
+            )}
           </SectionCard>
 
           <SectionCard title="Yang masih bingung" badge="opsional" delay={120}>
@@ -347,6 +412,19 @@ function RefreshIcon({ className = 'w-3 h-3' }) {
         strokeLinejoin="round"
         d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"
       />
+    </svg>
+  );
+}
+
+function BrushGlyph({ className = 'w-4 h-4' }) {
+  return (
+    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1.8">
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z"
+      />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 7.125L16.875 4.5" />
     </svg>
   );
 }
