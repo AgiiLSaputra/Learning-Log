@@ -235,16 +235,6 @@ export default function EntryDetail({
             )}
           </SectionCard>
 
-          <SectionCard title="Yang masih bingung" badge="opsional" delay={120}>
-            {bingung ? (
-              <p className="whitespace-pre-line text-sm leading-relaxed text-[#3D3D46]">{bingung}</p>
-            ) : (
-              <p className="text-xs text-muted italic">
-                Belum ada catatan kebingungan untuk entri ini.
-              </p>
-            )}
-          </SectionCard>
-
           <SectionCard
             title="Sumber belajar"
             badge={entry.sumber.length ? `${entry.sumber.length} tautan` : 'opsional'}
@@ -280,6 +270,16 @@ export default function EntryDetail({
               </ul>
             ) : (
               <p className="text-xs text-muted italic">Belum ada tautan sumber untuk entri ini.</p>
+            )}
+          </SectionCard>
+
+          <SectionCard title="Yang masih bingung" badge="opsional" delay={210}>
+            {bingung ? (
+              <p className="whitespace-pre-line text-sm leading-relaxed text-[#3D3D46]">{bingung}</p>
+            ) : (
+              <p className="text-xs text-muted italic">
+                Belum ada catatan kebingungan untuk entri ini.
+              </p>
             )}
           </SectionCard>
         </div>
