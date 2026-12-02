@@ -52,3 +52,20 @@ CREATE TABLE IF NOT EXISTS checklist_items (
 
 CREATE INDEX IF NOT EXISTS checklist_items_checklist_id_idx
   ON checklist_items (checklist_id, urutan);
+
+-- ===== Draw belajar =====
+-- Setiap gambar menempel pada satu entri (jalur belajar).
+-- `label` + `judul` tampil sebagai daftar hasil draw, sedangkan isi kanvas
+-- disimpan sebagai JSON (kumpulan goresan) agar bisa dibuka dan diedit lagi.
+CREATE TABLE IF NOT EXISTS drawings (
+  id          SERIAL PRIMARY KEY,
+  entry_id    INTEGER NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+  label       TEXT NOT NULL DEFAULT '',
+  judul       TEXT NOT NULL,
+  data        JSONB NOT NULL DEFAULT '{"strokes":[]}'::jsonb,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS drawings_entry_id_idx
+  ON drawings (entry_id, updated_at DESC);
