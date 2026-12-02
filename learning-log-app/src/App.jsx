@@ -541,7 +541,11 @@ export default function App() {
                   onOpenDraw={(drawing) => openDraw(route.id, drawing.id)}
                 />
               ) : isDashboard ? (
-                <Dashboard entries={entries} onGoEntries={() => go('#/entries')} />
+                <Dashboard
+                  entries={entries}
+                  groups={groups}
+                  onGoEntries={() => go('#/entries')}
+                />
               ) : isGroups ? (
                 <GroupsPage
                   entries={entries}
