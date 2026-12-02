@@ -521,10 +521,10 @@ export default function DrawPage({
           </div>
 
           <div className="rounded-[22px] border border-[#EDEEF4] bg-[#FBFBFD] p-4">
-            <h2 className="text-xs font-bold text-charcoal">Setelah disimpan</h2>
+            <h2 className="text-xs font-bold text-charcoal">Begitu tombol simpan ditekan</h2>
             <p className="text-[11px] text-muted mt-1 leading-relaxed">
-              Gambar muncul di bagian <span className="font-semibold text-charcoal">Draw belajar</span>{' '}
-              pada catatan ini sebagai label + judul. Klik salah satunya untuk membuka kanvas lagi.
+              Coretanmu langsung mendarat di bagian <span className="font-semibold text-charcoal">Draw belajar</span>{' '}
+              catatan ini, lengkap dengan label dan judulnya. Mau lanjut menggores? Klik gambarnya, kanvas bakal kebuka lagi.
             </p>
           </div>
         </aside>
