@@ -52,7 +52,7 @@ async function main() {
     const schemaPath = path.join(__dirname, '..', 'db', 'schema.sql');
     const sql = await readFile(schemaPath, 'utf8');
     await pool.query(sql);
-    console.log('✔ Tabel "entries", "groups", "checklists" siap (sudah dibuat / sudah ada).');
+    console.log('✔ Tabel "entries", "groups", "checklists", "drawings" siap (sudah dibuat / sudah ada).');
   } finally {
     await pool.end();
   }
