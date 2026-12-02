@@ -466,7 +466,7 @@ export default function DrawPage({
               type="text"
               value={label}
               onChange={(ev) => setLabel(ev.target.value)}
-              placeholder="Misal: RLS"
+              placeholder="Misal: Konsep inti"
               autoComplete="off"
               className="mt-1.5 w-full bg-[#F8F8FB] border border-[#D8D9E0] rounded-full px-3.5 py-2 text-xs text-[#111116] font-medium placeholder-[#777985] outline-none focus:ring-1 focus:ring-[#111116] transition"
             />
@@ -498,7 +498,7 @@ export default function DrawPage({
               type="text"
               value={judul}
               onChange={(ev) => setJudul(ev.target.value)}
-              placeholder="Misal: Alur query RLS"
+              placeholder="Misal: Alur materi pelajaran"
               autoComplete="off"
               className="mt-1.5 w-full bg-[#F8F8FB] border border-[#D8D9E0] rounded-full px-3.5 py-2 text-xs text-[#111116] font-medium placeholder-[#777985] outline-none focus:ring-1 focus:ring-[#111116] transition"
             />
