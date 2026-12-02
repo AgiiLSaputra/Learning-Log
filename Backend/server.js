@@ -15,6 +15,11 @@
 //   POST   /api/checklists/:id/reset → hapus semua centang (proyek baru)
 //   PUT    /api/checklist-items/:id  → centang / ubah teks poin
 //   DELETE /api/checklist-items/:id  → hapus poin
+//   GET    /api/drawings?entry_id=   → daftar gambar belajar (label + judul)
+//   GET    /api/drawings/:id         → satu gambar lengkap dengan isi kanvas
+//   POST   /api/drawings             → simpan gambar baru ke sebuah entri
+//   PUT    /api/drawings/:id         → perbarui gambar
+//   DELETE /api/drawings/:id         → hapus gambar
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
@@ -25,7 +30,8 @@ const PORT = Number(process.env.PORT) || 4000;
 const ALLOWED_STATUS = ['Sedang dipelajari', 'Selesai', 'Mau diulang'];
 
 app.use(cors());
-app.use(express.json());
+// Kanvas draw mengirim kumpulan goresan sebagai JSON — beri ruang lebih dari default 100kb
+app.use(express.json({ limit: '10mb' }));
 
 const FIELDS =
   'id, judul, tanggal::text AS tanggal, durasi, sumber, status, paham, dipelajari, bingung, tags, group_id, created_at';
@@ -400,6 +406,136 @@ app.delete(
       [id],
     );
     if (rows.length === 0) throw httpError(404, 'Poin checklist tidak ditemukan.');
+    res.json({ ok: true });
+  }),
+);
+
+// ===== Draw belajar =====
+// Gambar menempel pada entri; daftar hanya mengirim label + judul (ringan),
+// sedangkan isi kanvas diambil saat gambar dibuka kembali.
+const DRAWING_LITE_FIELDS = 'id, entry_id, label, judul, created_at, updated_at';
+const DRAWING_FIELDS = `${DRAWING_LITE_FIELDS}, data`;
+
+function rowToDrawingLite(r) {
+  return {
+    id: r.id,
+    entryId: r.entry_id,
+    label: r.label ?? '',
+    judul: r.judul,
+    createdAt: new Date(r.created_at).getTime(),
+    updatedAt: new Date(r.updated_at).getTime(),
+  };
+}
+
+function rowToDrawing(r) {
+  return { ...rowToDrawingLite(r), data: r.data ?? { strokes: [] } };
+}
+
+// Validasi + rapikan isi kanvas: [{ color, width, erase, points: [{x, y}] }]
+function parseDrawing(body = {}) {
+  const label = String(body.label ?? '').trim();
+  const judul = String(body.judul ?? '').trim();
+  const data = body.data;
+
+  if (!judul) throw httpError(400, 'Judul draw wajib diisi.');
+  if (!data || typeof data !== 'object' || Array.isArray(data) || !Array.isArray(data.strokes)) {
+    throw httpError(400, 'Isi kanvas tidak valid.');
+  }
+  if (JSON.stringify(data).length > 8_000_000) throw httpError(413, 'Gambar terlalu besar.');
+
+  const strokes = data.strokes
+    .filter((s) => s && Array.isArray(s.points))
+    .map((s) => ({
+      color: String(s.color ?? '#111116'),
+      width: Math.min(60, Math.max(1, Number(s.width) || 3)),
+      erase: Boolean(s.erase),
+      points: s.points
+        .filter((p) => Number.isFinite(Number(p?.x)) && Number.isFinite(Number(p?.y)))
+        .map((p) => ({ x: Number(p.x), y: Number(p.y) })),
+    }))
+    .filter((s) => s.points.length > 0);
+
+  return { label, judul, data: { strokes } };
+}
+
+// Daftar gambar — bisa difilter per entri
+app.get(
+  '/api/drawings',
+  h(async (req, res) => {
+    if (req.query.entry_id !== undefined) {
+      const entryId = Number(req.query.entry_id);
+      if (!Number.isInteger(entryId) || entryId <= 0) throw httpError(400, 'ID entri tidak valid.');
+      const { rows } = await pool.query(
+        `SELECT ${DRAWING_LITE_FIELDS} FROM drawings
+         WHERE entry_id=$1 ORDER BY updated_at DESC, id DESC`,
+        [entryId],
+      );
+      return res.json(rows.map(rowToDrawingLite));
+    }
+    const { rows } = await pool.query(
+      `SELECT ${DRAWING_LITE_FIELDS} FROM drawings ORDER BY updated_at DESC, id DESC`,
+    );
+    res.json(rows.map(rowToDrawingLite));
+  }),
+);
+
+// Satu gambar lengkap dengan isi kanvas — dipakai saat membuka kembali
+app.get(
+  '/api/drawings/:id',
+  h(async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) throw httpError(400, 'ID tidak valid.');
+    const { rows } = await pool.query(`SELECT ${DRAWING_FIELDS} FROM drawings WHERE id=$1`, [id]);
+    if (rows.length === 0) throw httpError(404, 'Gambar tidak ditemukan.');
+    res.json(rowToDrawing(rows[0]));
+  }),
+);
+
+// Simpan gambar baru ke sebuah entri (jalur belajar)
+app.post(
+  '/api/drawings',
+  h(async (req, res) => {
+    const entryId = Number(req.body?.entry_id);
+    if (!Number.isInteger(entryId) || entryId <= 0) throw httpError(400, 'Entri tidak valid.');
+    const cek = await pool.query('SELECT 1 FROM entries WHERE id=$1', [entryId]);
+    if (cek.rows.length === 0) throw httpError(404, 'Entri tidak ditemukan.');
+
+    const d = parseDrawing(req.body);
+    const { rows } = await pool.query(
+      `INSERT INTO drawings (entry_id, label, judul, data)
+       VALUES ($1, $2, $3, $4::jsonb) RETURNING ${DRAWING_FIELDS}`,
+      [entryId, d.label, d.judul, JSON.stringify(d.data)],
+    );
+    res.status(201).json(rowToDrawing(rows[0]));
+  }),
+);
+
+// Perbarui gambar yang sudah ada
+app.put(
+  '/api/drawings/:id',
+  h(async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) throw httpError(400, 'ID tidak valid.');
+    const d = parseDrawing(req.body);
+    const { rows } = await pool.query(
+      `UPDATE drawings
+       SET label=$2, judul=$3, data=$4::jsonb, updated_at=now()
+       WHERE id=$1 RETURNING ${DRAWING_FIELDS}`,
+      [id, d.label, d.judul, JSON.stringify(d.data)],
+    );
+    if (rows.length === 0) throw httpError(404, 'Gambar tidak ditemukan.');
+    res.json(rowToDrawing(rows[0]));
+  }),
+);
+
+// Hapus gambar
+app.delete(
+  '/api/drawings/:id',
+  h(async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) throw httpError(400, 'ID tidak valid.');
+    const { rows } = await pool.query('DELETE FROM drawings WHERE id=$1 RETURNING id', [id]);
+    if (rows.length === 0) throw httpError(404, 'Gambar tidak ditemukan.');
     res.json({ ok: true });
   }),
 );
