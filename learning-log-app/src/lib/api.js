@@ -41,6 +41,14 @@ export const api = {
     create: (data) => http('/groups', { method: 'POST', body: JSON.stringify(data) }),
     remove: (id) => http(`/groups/${id}`, { method: 'DELETE' }),
   },
+  // Draw belajar: daftar ringkas (label + judul), buka kanvas, simpan, ubah, hapus
+  drawings: {
+    list: (entryId) => http(entryId ? `/drawings?entry_id=${entryId}` : '/drawings'),
+    get: (id) => http(`/drawings/${id}`),
+    create: (data) => http('/drawings', { method: 'POST', body: JSON.stringify(data) }),
+    update: (id, data) => http(`/drawings/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+    remove: (id) => http(`/drawings/${id}`, { method: 'DELETE' }),
+  },
   // Checklist proyek: daftar (dengan poin), tambah, hapus, poin, reset centang
   checklists: {
     list: () => http('/checklists'),
