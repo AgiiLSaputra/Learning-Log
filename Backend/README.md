@@ -47,6 +47,11 @@ Server berjalan di `http://localhost:4000` (bisa diubah lewat `PORT` di `.env`).
 | POST   | /api/checklists/:id/reset | Hapus semua centang      |
 | PUT    | /api/checklist-items/:id | Centang / ubah poin      |
 | DELETE | /api/checklist-items/:id | Hapus poin               |
+| GET    | /api/drawings?entry_id=  | Daftar gambar (label + judul) |
+| GET    | /api/drawings/:id        | Satu gambar + isi kanvas |
+| POST   | /api/drawings            | Simpan gambar ke entri   |
+| PUT    | /api/drawings/:id        | Perbarui gambar          |
+| DELETE | /api/drawings/:id        | Hapus gambar             |
 
 ## Catatan frontend
 
@@ -62,7 +67,7 @@ Server berjalan di `http://localhost:4000` (bisa diubah lewat `PORT` di `.env`).
 Backend/
 ├── server.js           # Server Express + semua endpoint
 ├── src/db.js           # Pool koneksi PostgreSQL (pg)
-├── db/schema.sql       # Skema tabel entries
+├── db/schema.sql       # Skema tabel entries, groups, checklists, drawings
 ├── scripts/init-table.js  # Membuat tabel dari schema.sql
 ├── .env                # Kredensial database (rahasia)
 └── .env.example        # Contoh konfigurasi
