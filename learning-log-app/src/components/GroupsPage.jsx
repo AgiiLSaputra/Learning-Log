@@ -1,6 +1,5 @@
-// Halaman Kelompok (fitur tambahan) — kelompokkan entri belajar, misal
-// "Machine Learning Engineer", lalu buka kelompoknya untuk melihat semua
-// yang pernah dipelajari di dalamnya.
+// Halaman Kelompok (fitur tambahan) — kelompokkan entri belajar ke satu jalur,
+// lalu buka kelompoknya untuk melihat semua yang pernah dipelajari di dalamnya.
 // Tampilan meniru halaman Catatan: hero + karakter, kartu horizontal di desktop,
 // kartu bertumpuk di mobile, dan detail bergaya halaman entri.
 import { useMemo, useRef, useState } from 'react';
@@ -90,7 +89,7 @@ function GroupsList({ groups, jumlahPerGroup, menitPerGroup, loading, onCreateGr
     const teks = nama.trim();
     if (saving) return;
     if (!teks) {
-      setError('Beri nama dulu, ya — misal “Machine Learning Engineer”.');
+      setError('Beri nama kelompoknya dulu, ya.');
       return;
     }
     setSaving(true);
@@ -145,7 +144,7 @@ function GroupsList({ groups, jumlahPerGroup, menitPerGroup, loading, onCreateGr
                 type="text"
                 value={nama}
                 onChange={(e) => setNama(e.target.value)}
-                placeholder="Misal: Machine Learning Engineer"
+                placeholder="Tulis nama kelompoknya…"
                 aria-label="Nama kelompok baru"
                 autoComplete="off"
                 className="w-full bg-transparent outline-none px-3 text-sm text-[#111116] placeholder-[#777985] font-medium"
@@ -268,7 +267,7 @@ function GroupsList({ groups, jumlahPerGroup, menitPerGroup, loading, onCreateGr
                 type="text"
                 value={nama}
                 onChange={(e) => setNama(e.target.value)}
-                placeholder="Nama kelompok baru, misal Machine Learning Engineer"
+                placeholder="Nama kelompok baru"
                 aria-label="Nama kelompok baru"
                 autoComplete="off"
                 className="w-64 lg:w-80 bg-transparent outline-none px-2.5 text-xs text-[#111116] placeholder-[#777985] font-medium"
