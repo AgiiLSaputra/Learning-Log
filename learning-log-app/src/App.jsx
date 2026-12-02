@@ -5,6 +5,7 @@ import EntriesPage from './components/EntriesPage.jsx';
 import EntryDetail from './components/EntryDetail.jsx';
 import GroupsPage from './components/GroupsPage.jsx';
 import ChecklistPage from './components/ChecklistPage.jsx';
+import DrawPage from './components/DrawPage.jsx';
 import EntryForm from './components/EntryForm.jsx';
 import ConfirmDialog from './components/ConfirmDialog.jsx';
 import {
@@ -28,9 +29,11 @@ import {
 //   #/groups/:id  → isi satu kelompok
 //   #/checklists  → daftar checklist proyek
 //   #/checklists/:id → poin satu checklist
+//   #/draw/:entryId → kanvas draw baru untuk satu entri
+//   #/draw/:entryId/:drawingId → buka gambar yang sudah tersimpan
 function readRoute() {
   const raw = window.location.hash.replace(/^#\/?/, '');
-  const [section, id] = raw.split('/');
+  const [section, id, sub] = raw.split('/');
   if (section === 'entries') {
     const n = Number(id);
     if (id && Number.isInteger(n) && n > 0) return { name: 'entry', id: n };
@@ -46,6 +49,18 @@ function readRoute() {
     if (id && Number.isInteger(n) && n > 0) return { name: 'checklist', id: n };
     return { name: 'checklists' };
   }
+  if (section === 'draw') {
+    const entryId = Number(id);
+    const drawingId = Number(sub);
+    if (id && Number.isInteger(entryId) && entryId > 0) {
+      return {
+        name: 'draw',
+        entryId,
+        drawingId: sub && Number.isInteger(drawingId) && drawingId > 0 ? drawingId : null,
+      };
+    }
+    return { name: 'entries' };
+  }
   return { name: 'dashboard' };
 }
 
@@ -54,6 +69,7 @@ export default function App() {
   const [entries, setEntries] = useState([]);
   const [groups, setGroups] = useState([]);
   const [checklists, setChecklists] = useState([]);
+  const [drawings, setDrawings] = useState([]);
   const [loadingDb, setLoadingDb] = useState(true);
   const [dbError, setDbError] = useState('');
   const [route, setRoute] = useState(readRoute);
@@ -94,6 +110,22 @@ export default function App() {
       .list()
       .then((list) => {
         if (alive) setGroups(list);
+      })
+      .catch(() => {
+        /* error koneksi sudah ditampilkan dari pemuatan entri */
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Muat daftar gambar belajar (hanya label + judul; isi kanvas diambil saat dibuka)
+  useEffect(() => {
+    let alive = true;
+    api.drawings
+      .list()
+      .then((list) => {
+        if (alive) setDrawings(list);
       })
       .catch(() => {
         /* error koneksi sudah ditampilkan dari pemuatan entri */
@@ -184,6 +216,8 @@ export default function App() {
     try {
       await api.remove(deleteTarget.id);
       setEntries((prev) => prev.filter((e) => e.id !== deleteTarget.id));
+      // Gambar milik entri ikut terhapus di database (ON DELETE CASCADE)
+      setDrawings((prev) => prev.filter((d) => d.entryId !== deleteTarget.id));
       // Jika entri yang dihapus sedang dibuka di halaman detail, kembali ke daftar
       if (route.name === 'entry' && route.id === deleteTarget.id) go('#/entries');
       setDeleteTarget(null);
@@ -311,9 +345,38 @@ export default function App() {
     return updated;
   };
 
+  // ===== Draw belajar =====
+  // Gambar selalu terikat ke satu entri; buka kanvas kosong atau gambar tersimpan.
+  const openDraw = (entryId, drawingId = null) => {
+    go(drawingId ? `#/draw/${entryId}/${drawingId}` : `#/draw/${entryId}`);
+  };
+
+  const handleDrawingSaved = (saved) => {
+    const lite = {
+      id: saved.id,
+      entryId: saved.entryId,
+      label: saved.label,
+      judul: saved.judul,
+      createdAt: saved.createdAt,
+      updatedAt: saved.updatedAt,
+    };
+    setDrawings((prev) => {
+      const ada = prev.some((d) => d.id === saved.id);
+      return ada ? prev.map((d) => (d.id === saved.id ? lite : d)) : [lite, ...prev];
+    });
+    // Setelah simpan, kembali ke catatan agar hasil draw langsung terlihat di daftar
+    go(`#/entries/${saved.entryId}`);
+  };
+
+  const handleDrawingDeleted = (id) => {
+    setDrawings((prev) => prev.filter((d) => d.id !== id));
+    if (route.name === 'draw') go(`#/entries/${route.entryId}`);
+  };
+
   const isDashboard = route.name === 'dashboard';
   const isEntryDetail = route.name === 'entry';
-  const isEntries = route.name === 'entries' || isEntryDetail;
+  const isDraw = route.name === 'draw';
+  const isEntries = route.name === 'entries' || isEntryDetail || isDraw;
   const isGroups = route.name === 'groups' || route.name === 'group';
   const isChecklists = route.name === 'checklists' || route.name === 'checklist';
 
@@ -454,15 +517,28 @@ export default function App() {
               key={`${route.name}-${route.id ?? ''}`}
               className="page-enter flex flex-col flex-1 justify-between"
             >
-              {isEntryDetail ? (
+              {isDraw ? (
+                <DrawPage
+                  key={`${route.entryId}-${route.drawingId ?? 'baru'}`}
+                  entry={entries.find((e) => e.id === route.entryId)}
+                  drawingId={route.drawingId}
+                  loading={loadingDb}
+                  onBack={() => go(`#/entries/${route.entryId}`)}
+                  onSaved={handleDrawingSaved}
+                  onDeleted={handleDrawingDeleted}
+                />
+              ) : isEntryDetail ? (
                 <EntryDetail
                   entry={entries.find((e) => e.id === route.id)}
                   entries={entries}
+                  drawings={drawings.filter((d) => d.entryId === route.id)}
                   loading={loadingDb}
                   onBack={() => go('#/entries')}
                   onOpenEntry={(entry) => go(`#/entries/${entry.id}`)}
                   onEdit={openEditForm}
                   onRequestDelete={setDeleteTarget}
+                  onNewDraw={() => openDraw(route.id)}
+                  onOpenDraw={(drawing) => openDraw(route.id, drawing.id)}
                 />
               ) : isDashboard ? (
                 <Dashboard entries={entries} onGoEntries={() => go('#/entries')} />
