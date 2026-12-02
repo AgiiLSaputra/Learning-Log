@@ -252,27 +252,30 @@ export default function EntryDetail({
           >
             {entry.sumber.length > 0 ? (
               <ul className="flex flex-col gap-2">
-                {entry.sumber.map((s, i) => (
-                  <li key={`${s}-${i}`}>
-                    <a
-                      href={s}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="group flex items-center gap-3 rounded-2xl border border-[#EDEEF4] bg-[#FBFBFD] hover:bg-white hover:border-[#D8D9E0] px-3.5 py-2.5 transition-colors"
-                    >
-                      <span className="w-8 h-8 rounded-full bg-white border border-[#EDEEF4] flex items-center justify-center text-muted shrink-0">
-                        <LinkIcon />
-                      </span>
-                      <span className="min-w-0 flex flex-col">
-                        <span className="text-xs font-semibold text-charcoal truncate">
-                          {hostOf(s)}
+                {entry.sumber.map((s, i) => {
+                  const url = typeof s === 'string' ? s : s.url;
+                  // Satu label saja: judul dari form bila ada, kalau kosong pakai domain
+                  const label = (typeof s === 'string' ? '' : (s.judul || '').trim()) || hostOf(url);
+                  return (
+                    <li key={`${url}-${i}`}>
+                      <a
+                        href={url}
+                        target="_blank"
+                        rel="noreferrer"
+                        title={url}
+                        className="group flex items-center gap-3 rounded-2xl border border-[#EDEEF4] bg-[#FBFBFD] hover:bg-white hover:border-[#D8D9E0] px-3.5 py-2.5 transition-colors"
+                      >
+                        <span className="w-8 h-8 rounded-full bg-white border border-[#EDEEF4] flex items-center justify-center text-muted shrink-0">
+                          <LinkIcon />
                         </span>
-                        <span className="text-[11px] text-muted truncate">{s}</span>
-                      </span>
-                      <ExternalIcon className="ml-auto shrink-0 text-muted group-hover:text-charcoal transition-colors" />
-                    </a>
-                  </li>
-                ))}
+                        <span className="min-w-0 flex-1 text-xs font-semibold text-charcoal truncate">
+                          {label}
+                        </span>
+                        <ExternalIcon className="ml-auto shrink-0 text-muted group-hover:text-charcoal transition-colors" />
+                      </a>
+                    </li>
+                  );
+                })}
               </ul>
             ) : (
               <p className="text-xs text-muted italic">Belum ada tautan sumber untuk entri ini.</p>
