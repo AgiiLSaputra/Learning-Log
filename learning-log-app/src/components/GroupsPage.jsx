@@ -37,6 +37,15 @@ export default function GroupsPage({
     return map;
   }, [entries]);
 
+  // Total durasi per kelompok fokus, dihitung dari durasi entri anggotanya
+  const menitPerGroup = useMemo(() => {
+    const map = {};
+    entries.forEach((e) => {
+      if (e.group_id) map[e.group_id] = (map[e.group_id] || 0) + (Number(e.durasi) || 0);
+    });
+    return map;
+  }, [entries]);
+
   if (activeGroup) {
     return (
       <GroupDetail
@@ -58,6 +67,7 @@ export default function GroupsPage({
     <GroupsList
       groups={groups}
       jumlahPerGroup={jumlahPerGroup}
+      menitPerGroup={menitPerGroup}
       loading={loading}
       onCreateGroup={onCreateGroup}
       onDeleteGroup={onDeleteGroup}
@@ -68,7 +78,7 @@ export default function GroupsPage({
 }
 
 /* ---------- Daftar semua kelompok + form buat kelompok ---------- */
-function GroupsList({ groups, jumlahPerGroup, loading, onCreateGroup, onDeleteGroup, onOpenGroup, onAddEntry }) {
+function GroupsList({ groups, jumlahPerGroup, menitPerGroup, loading, onCreateGroup, onDeleteGroup, onOpenGroup, onAddEntry }) {
   const [nama, setNama] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -178,6 +188,7 @@ function GroupsList({ groups, jumlahPerGroup, loading, onCreateGroup, onDeleteGr
                 <MobileGroupCard
                   group={g}
                   jumlah={jumlahPerGroup[g.id] ?? g.jumlah ?? 0}
+                  menit={menitPerGroup[g.id] ?? 0}
                   baru={baruId === g.id}
                   onOpen={() => onOpenGroup(g)}
                   onDelete={() => onDeleteGroup(g)}
@@ -284,6 +295,7 @@ function GroupsList({ groups, jumlahPerGroup, loading, onCreateGroup, onDeleteGr
               <DesktopGroupCard
                 group={g}
                 jumlah={jumlahPerGroup[g.id] ?? g.jumlah ?? 0}
+                menit={menitPerGroup[g.id] ?? 0}
                 baru={baruId === g.id}
                 onOpen={() => onOpenGroup(g)}
                 onDelete={() => onDeleteGroup(g)}
@@ -309,7 +321,7 @@ function GroupsList({ groups, jumlahPerGroup, loading, onCreateGroup, onDeleteGr
 }
 
 /* ---------- Kartu kelompok mobile ---------- */
-function MobileGroupCard({ group, jumlah, baru = false, onOpen, onDelete }) {
+function MobileGroupCard({ group, jumlah, menit, baru = false, onOpen, onDelete }) {
   return (
     <article
       role="button"
@@ -333,7 +345,9 @@ function MobileGroupCard({ group, jumlah, baru = false, onOpen, onDelete }) {
           </span>
           <div className="flex flex-col min-w-0">
             <h2 className="text-sm font-semibold text-[#111116] truncate">{group.nama}</h2>
-            <span className="text-xs text-[#777985] mt-0.5">{jumlah} entri belajar</span>
+            <span className="text-xs text-[#777985] mt-0.5 truncate">
+              {jumlah} entri · {formatDurasi(menit)} belajar
+            </span>
           </div>
         </div>
         <button
@@ -364,7 +378,7 @@ function MobileGroupCard({ group, jumlah, baru = false, onOpen, onDelete }) {
 }
 
 /* ---------- Kartu kelompok horizontal desktop ---------- */
-function DesktopGroupCard({ group, jumlah, baru = false, onOpen, onDelete }) {
+function DesktopGroupCard({ group, jumlah, menit, baru = false, onOpen, onDelete }) {
   return (
     <article
       role="button"
@@ -394,6 +408,9 @@ function DesktopGroupCard({ group, jumlah, baru = false, onOpen, onDelete }) {
             </h2>
             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#080812] text-white">
               {jumlah} entri
+            </span>
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#F2F3F8] text-[#3D3D46]">
+              {formatDurasi(menit)} total
             </span>
           </div>
 
