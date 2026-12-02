@@ -192,9 +192,9 @@ export default function EntryDetail({
                 <BrushGlyph />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-bold text-charcoal">Gambar alur belajar di kanvas</p>
+                <p className="text-xs font-bold text-charcoal">Sketsa alur belajarmu di kanvas</p>
                 <p className="text-[11px] text-muted leading-snug mt-0.5">
-                  Pilih label → gambar → simpan. Hasil draw menempel di catatan ini.
+                  Mulai dari label, tuang ide ke kanvas, lalu simpan. Gambarnya otomatis nempel di catatan ini.
                 </p>
               </div>
               <button
