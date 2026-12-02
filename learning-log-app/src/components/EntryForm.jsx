@@ -8,13 +8,18 @@ import { CloseIcon } from './icons.jsx';
 
 const STATUS_LIST = ['Sedang dipelajari', 'Selesai', 'Mau diulang'];
 
+// Satu sumber = tautan + judul opsional (judul tampil sebagai label tunggal)
+const sumberKosong = () => ({ url: '', judul: '' });
+const sumberDari = (s) =>
+  typeof s === 'string' ? { url: s, judul: '' } : { url: s?.url || '', judul: s?.judul || '' };
+
 function kosong() {
   return {
     judul: '',
     tanggal: todayISO(),
     jam: 0,
     menit: 30,
-    sumber: [''],
+    sumber: [sumberKosong()],
     status: 'Sedang dipelajari',
     paham: 3,
     dipelajari: '',
@@ -30,7 +35,7 @@ function dariEntri(e) {
     tanggal: e.tanggal,
     jam: Math.floor((e.durasi || 0) / 60),
     menit: (e.durasi || 0) % 60,
-    sumber: e.sumber && e.sumber.length ? e.sumber : [''],
+    sumber: e.sumber && e.sumber.length ? e.sumber.map(sumberDari) : [sumberKosong()],
     status: e.status,
     paham: e.paham,
     dipelajari: e.dipelajari,
@@ -91,7 +96,9 @@ export default function EntryForm({ open, initial, entries = [], groups = [], on
     ev.preventDefault();
     if (!validate()) return;
     const durasi = (Number(form.jam) || 0) * 60 + (Number(form.menit) || 0);
-    const sumber = form.sumber.map((s) => s.trim()).filter(Boolean);
+    const sumber = form.sumber
+      .map((s) => ({ url: s.url.trim(), judul: s.judul.trim() }))
+      .filter((s) => s.url);
     onSubmit({
       judul: form.judul.trim(),
       tanggal: form.tanggal,
@@ -105,6 +112,9 @@ export default function EntryForm({ open, initial, entries = [], groups = [], on
       group_id: form.group_id ? Number(form.group_id) : null,
     });
   };
+
+  const setSumber = (i, patch) =>
+    set('sumber', form.sumber.map((x, j) => (j === i ? { ...x, ...patch } : x)));
 
   const inputCls = (hasError) =>
     `bg-[#F2F3F8] rounded-2xl px-3.5 py-2.5 w-full text-sm text-[#111116] font-medium placeholder-[#777985] outline-none transition border ${
@@ -395,36 +405,45 @@ export default function EntryForm({ open, initial, entries = [], groups = [], on
             </label>
             <div className="space-y-2">
               {form.sumber.map((s, i) => (
-                <div
-                  key={i}
-                  className="flex items-center justify-between bg-[#F2F3F8] rounded-2xl px-3 py-2 text-xs"
-                >
-                  <div className="flex items-center gap-2 overflow-hidden mr-2 min-w-0 flex-1">
+                <div key={i} className="bg-[#F2F3F8] rounded-2xl px-3 py-2 text-xs space-y-1.5">
+                  <div className="flex items-center gap-2">
                     <LinkIconForm />
                     <input
                       type="url"
-                      value={s}
-                      onChange={(e) => set('sumber', form.sumber.map((x, j) => (j === i ? e.target.value : x)))}
+                      value={s.url}
+                      onChange={(e) => setSumber(i, { url: e.target.value })}
                       placeholder="https://youtube.com/watch?v=…"
+                      aria-label={`Tautan sumber ${i + 1}`}
                       className="flex-1 bg-transparent outline-none text-[#111116] font-medium placeholder-[#777985] min-w-0"
                     />
+                    {form.sumber.length > 1 && (
+                      <button
+                        type="button"
+                        aria-label={`Hapus sumber ${i + 1}`}
+                        onClick={() => set('sumber', form.sumber.filter((_, j) => j !== i))}
+                        className="w-5 h-5 rounded-full bg-white text-[#777985] hover:text-[#111116] flex items-center justify-center text-xs flex-shrink-0 shadow-sm cursor-pointer"
+                      >
+                        ×
+                      </button>
+                    )}
                   </div>
-                  {form.sumber.length > 1 && (
-                    <button
-                      type="button"
-                      aria-label={`Hapus sumber ${i + 1}`}
-                      onClick={() => set('sumber', form.sumber.filter((_, j) => j !== i))}
-                      className="w-5 h-5 rounded-full bg-white text-[#777985] hover:text-[#111116] flex items-center justify-center text-xs flex-shrink-0 shadow-sm cursor-pointer"
-                    >
-                      ×
-                    </button>
+                  {/* Muncul setelah tautan diisi: satu label untuk link tersebut */}
+                  {s.url.trim() !== '' && (
+                    <input
+                      type="text"
+                      value={s.judul}
+                      onChange={(e) => setSumber(i, { judul: e.target.value })}
+                      placeholder="Judul tautan — mis. Video dasar RLS"
+                      aria-label={`Judul sumber ${i + 1}`}
+                      className="w-full bg-white rounded-xl px-2.5 py-1.5 outline-none text-[#111116] font-medium placeholder-[#777985] border border-transparent focus:ring-1 focus:ring-[#111116]"
+                    />
                   )}
                 </div>
               ))}
             </div>
             <button
               type="button"
-              onClick={() => set('sumber', [...form.sumber, ''])}
+              onClick={() => set('sumber', [...form.sumber, sumberKosong()])}
               className="w-full py-2 border border-dashed border-[#D8D9E0] rounded-2xl text-xs font-semibold text-[#111116] hover:bg-[#F2F3F8] transition-colors flex items-center justify-center gap-1"
             >
               <span>+</span> Tambah link
