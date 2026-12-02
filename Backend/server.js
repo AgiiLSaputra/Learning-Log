@@ -47,6 +47,18 @@ const httpError = (status, message) => {
   return err;
 };
 
+// Sumber belajar: terima bentuk lama (string URL) maupun baru ({url, judul}),
+// lalu samakan menjadi objek agar frontend selalu dapat satu label per tautan.
+function sumberItem(s) {
+  if (typeof s === 'string') {
+    const url = s.trim();
+    return url ? { url, judul: '' } : null;
+  }
+  const url = String(s?.url ?? '').trim();
+  if (!url) return null;
+  return { url, judul: String(s?.judul ?? '').trim() };
+}
+
 // Baris PostgreSQL → bentuk entri yang dipakai frontend
 function rowToEntry(r) {
   return {
@@ -54,7 +66,7 @@ function rowToEntry(r) {
     judul: r.judul,
     tanggal: r.tanggal,
     durasi: r.durasi,
-    sumber: Array.isArray(r.sumber) ? r.sumber : [],
+    sumber: (Array.isArray(r.sumber) ? r.sumber : []).map(sumberItem).filter(Boolean),
     status: r.status,
     paham: r.paham,
     dipelajari: r.dipelajari,
@@ -75,7 +87,7 @@ function parseBody(body = {}) {
   const dipelajari = String(body.dipelajari ?? '').trim();
   const bingung = String(body.bingung ?? '').trim();
   const tags = Array.isArray(body.tags) ? body.tags.map((t) => String(t).trim()).filter(Boolean) : [];
-  const sumber = Array.isArray(body.sumber) ? body.sumber.map((s) => String(s).trim()).filter(Boolean) : [];
+  const sumber = (Array.isArray(body.sumber) ? body.sumber : []).map(sumberItem).filter(Boolean);
   // Kelompok opsional: null = tidak masuk kelompok mana pun
   const groupIdRaw = body.group_id;
   const group_id =
