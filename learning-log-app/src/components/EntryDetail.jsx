@@ -223,7 +223,7 @@ export default function EntryDetail({
                       <span className="min-w-0 flex-1 text-xs font-semibold text-charcoal truncate">
                         {d.judul}
                       </span>
-                      <ChevronRightIcon className="shrink-0 text-[#C8C5CC] group-hover:text-charcoal transition-colors" />
+                      <ChevronRightIcon className="w-3.5 h-3.5 shrink-0 text-[#C8C5CC] group-hover:text-charcoal transition-colors" />
                     </button>
                   </li>
                 ))}
@@ -254,8 +254,9 @@ export default function EntryDetail({
               <ul className="flex flex-col gap-2">
                 {entry.sumber.map((s, i) => {
                   const url = typeof s === 'string' ? s : s.url;
-                  // Satu label saja: judul dari form bila ada, kalau kosong pakai domain
-                  const label = (typeof s === 'string' ? '' : (s.judul || '').trim()) || hostOf(url);
+                  // Chip = label singkat (domain), teks = judul tautan bila ada
+                  const host = hostOf(url);
+                  const judulTautan = typeof s === 'string' ? '' : (s.judul || '').trim();
                   return (
                     <li key={`${url}-${i}`}>
                       <a
@@ -263,15 +264,15 @@ export default function EntryDetail({
                         target="_blank"
                         rel="noreferrer"
                         title={url}
-                        className="group flex items-center gap-3 rounded-2xl border border-[#EDEEF4] bg-[#FBFBFD] hover:bg-white hover:border-[#D8D9E0] px-3.5 py-2.5 transition-colors"
+                        className="group w-full flex items-center gap-3 rounded-2xl border border-[#EDEEF4] bg-white hover:border-[#D8D9E0] hover:bg-[#FBFBFD] px-3.5 py-2.5 text-left transition-colors"
                       >
-                        <span className="w-8 h-8 rounded-full bg-white border border-[#EDEEF4] flex items-center justify-center text-muted shrink-0">
-                          <LinkIcon />
+                        <span className="shrink-0 inline-flex items-center max-w-[45%] px-2.5 py-0.5 rounded-full bg-onyx text-white text-[10px] font-semibold">
+                          <span className="truncate">{host || 'Tautan'}</span>
                         </span>
                         <span className="min-w-0 flex-1 text-xs font-semibold text-charcoal truncate">
-                          {label}
+                          {judulTautan || url}
                         </span>
-                        <ExternalIcon className="ml-auto shrink-0 text-muted group-hover:text-charcoal transition-colors" />
+                        <ExternalIcon className="w-3.5 h-3.5 shrink-0 text-[#C8C5CC] group-hover:text-charcoal transition-colors" />
                       </a>
                     </li>
                   );
