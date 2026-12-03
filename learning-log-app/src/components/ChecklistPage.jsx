@@ -119,7 +119,7 @@ function ChecklistList({ checklists, loading, onCreateChecklist, onDeleteCheckli
               </div>
             </div>
             <p className="text-xs text-[#777985] mt-2 leading-relaxed">
-              Buat sekali, centang tiap proyek. Yang belum dicentang itu yang masih kurang.
+              Tulis poinnya sekali. Tiap proyek tinggal dicentang — yang masih kosong berarti belum beres.
             </p>
           </div>
         </Reveal>
@@ -226,8 +226,10 @@ function ChecklistList({ checklists, loading, onCreateChecklist, onDeleteCheckli
             </h1>
             <p className="text-xs text-[#777985] mt-2 font-medium">
               {checklists.length === 0
-                ? 'Belum ada checklist. Buat satu, lalu isi poin yang wajib dicek tiap proyek.'
-                : `${checklists.length} checklist · sekali buat, dipakai lagi tiap proyek.`}
+                ? 'Belum ada checklist. Bikin satu, isi poin wajibnya, lalu pakai terus.'
+                : checklists.length === 1
+                  ? 'Satu checklist siap pakai — buka, centang yang beres, sisanya jadi PR proyek ini.'
+                  : `${checklists.length} checklist tersimpan, tinggal pilih mana yang mau dipakai.`}
             </p>
           </div>
         </div>
