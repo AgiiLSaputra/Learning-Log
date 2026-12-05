@@ -1,6 +1,3 @@
-// Form tambah / ubah entri (FR-01, FR-02, FR-04, FR-05)
-// Desktop: modal tengah ala Tambah.html · Mobile: bottom sheet ala TambahMobile.html
-// Trigger tetap dari tombol milik aplikasi: CTA "Tambah Entri" & tombol + di navigasi bawah
 import { useEffect, useMemo, useState } from 'react';
 import { todayISO } from '../lib/date.js';
 import { allTags } from '../lib/stats.js';
