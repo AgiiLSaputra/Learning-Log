@@ -1,7 +1,3 @@
-// Halaman Kelompok (fitur tambahan) — kelompokkan entri belajar ke satu jalur,
-// lalu buka kelompoknya untuk melihat semua yang pernah dipelajari di dalamnya.
-// Tampilan meniru halaman Catatan: hero + karakter, kartu horizontal di desktop,
-// kartu bertumpuk di mobile, dan detail bergaya halaman entri.
 import { useMemo, useRef, useState } from 'react';
 import { dateLabel } from '../lib/date.js';
 import { formatDurasi } from '../lib/stats.js';
