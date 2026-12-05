@@ -31,7 +31,6 @@ export default function GroupsPage({
     return map;
   }, [entries]);
 
-  // Total durasi per kelompok fokus, dihitung dari durasi entri anggotanya
   const menitPerGroup = useMemo(() => {
     const map = {};
     entries.forEach((e) => {
