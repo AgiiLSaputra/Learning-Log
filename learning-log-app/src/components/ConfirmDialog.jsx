@@ -21,7 +21,6 @@ export default function ConfirmDialog({
 
   if (!open) return null;
 
-  // Efek "Menghapus…" sesuai referensi, lalu entri benar-benar dihapus
   const handleDelete = () => {
     if (menghapus) return;
     setMenghapus(true);
