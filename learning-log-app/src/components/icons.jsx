@@ -1,4 +1,3 @@
-// Kumpulan ikon SVG kecil (outline sederhana)
 export function SearchIcon({ className = 'w-3.5 h-3.5' }) {
   return (
     <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
