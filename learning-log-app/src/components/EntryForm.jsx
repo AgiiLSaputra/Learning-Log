@@ -59,7 +59,6 @@ export default function EntryForm({ open, initial, entries = [], groups = [], on
     }
   }, [open, initial]);
 
-  // CATATAN: seluruh hook dipanggil sebelum early-return agar tidak melanggar aturan React
   const saranTags = useMemo(
     () => (open ? allTags(entries).filter((t) => !form.tags.includes(t)).slice(0, 6) : []),
     [open, entries, form.tags],
