@@ -1,5 +1,3 @@
-// Halaman detail satu entri — dibuka saat kartu catatan diklik.
-// Menampilkan seluruh isi entri: ringkasan, kebingungan, sumber, dan metadata.
 import { dateLabel } from '../lib/date.js';
 import { formatDurasi } from '../lib/stats.js';
 import { PencilIcon, TrashIcon, LinkIcon } from './icons.jsx';
