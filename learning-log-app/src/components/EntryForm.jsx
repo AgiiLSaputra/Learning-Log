@@ -5,7 +5,6 @@ import { CloseIcon } from './icons.jsx';
 
 const STATUS_LIST = ['Sedang dipelajari', 'Selesai', 'Mau diulang'];
 
-// Satu sumber = tautan + judul opsional (judul tampil sebagai label tunggal)
 const sumberKosong = () => ({ url: '', judul: '' });
 const sumberDari = (s) =>
   typeof s === 'string' ? { url: s, judul: '' } : { url: s?.url || '', judul: s?.judul || '' };
