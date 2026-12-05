@@ -10,7 +10,6 @@ const STATUS_STYLE = {
   'Mau diulang': 'bg-[#FFF4EC] text-[#8A4B16] border border-[#F5D3B8]',
 };
 
-// activeGroup = objek kelompok yang sedang dibuka, null = daftar semua kelompok
 export default function GroupsPage({
   entries = [],
   groups = [],
