@@ -1,5 +1,3 @@
-// Dialog konfirmasi sebelum entri dihapus (FR-03, K-15)
-// Gaya visual mengikuti dialog di hapus.html
 import { useEffect, useState } from 'react';
 import { TrashIcon } from './icons.jsx';
 
