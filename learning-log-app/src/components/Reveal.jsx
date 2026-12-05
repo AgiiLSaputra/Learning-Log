@@ -7,7 +7,6 @@ export default function Reveal({ children, className = '', delay = 0, ...rest })
   useEffect(() => {
     const el = ref.current;
     if (!el) return undefined;
-    // Fallback bila IntersectionObserver tidak tersedia: langsung tampil
     if (typeof IntersectionObserver === 'undefined') {
       setShown(true);
       return undefined;
