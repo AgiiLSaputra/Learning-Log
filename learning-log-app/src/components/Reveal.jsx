@@ -1,5 +1,3 @@
-// Reveal: elemen muncul (fade + naik) saat masuk viewport / discroll oleh pengguna
-// Menggunakan IntersectionObserver tanpa library; sekali muncul lalu tidak bersembunyi lagi.
 import { useEffect, useRef, useState } from 'react';
 
 export default function Reveal({ children, className = '', delay = 0, ...rest }) {
