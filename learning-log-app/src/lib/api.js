@@ -61,4 +61,18 @@ export const api = {
     removeItem: (itemId) => http(`/checklist-items/${itemId}`, { method: 'DELETE' }),
     reset: (id) => http(`/checklists/${id}/reset`, { method: 'POST' }),
   },
+  // Library referensi: daftar, tambah, ubah, hapus + kelompoknya
+  resources: {
+    list: () => http('/resources'),
+    create: (data) => http('/resources', { method: 'POST', body: JSON.stringify(data) }),
+    update: (id, data) =>
+      http(`/resources/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+    remove: (id) => http(`/resources/${id}`, { method: 'DELETE' }),
+  },
+  resourceGroups: {
+    list: () => http('/resource-groups'),
+    create: (data) =>
+      http('/resource-groups', { method: 'POST', body: JSON.stringify(data) }),
+    remove: (id) => http(`/resource-groups/${id}`, { method: 'DELETE' }),
+  },
 };
