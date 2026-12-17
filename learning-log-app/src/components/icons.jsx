@@ -172,3 +172,24 @@ export function NavChecklistIcon({ className = 'w-5 h-5' }) {
     </svg>
   );
 }
+
+/* ===== Ikon library referensi ===== */
+export function LibraryIcon({ className = 'w-5 h-5' }) {
+  return (
+    <svg className={className} fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
+      <rect x="3.5" y="4.5" width="17" height="4" rx="1.2" />
+      <path d="M5 8.5v10a1 1 0 001 1h12a1 1 0 001-1v-10" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M9.5 12.5h5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function NavLibraryIcon({ className = 'w-5 h-5' }) {
+  return (
+    <svg className={className} fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
+      <rect x="3.5" y="4.5" width="17" height="4" rx="1.2" />
+      <path d="M5 8.5v10a1 1 0 001 1h12a1 1 0 001-1v-10" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M9.5 12.5h5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
