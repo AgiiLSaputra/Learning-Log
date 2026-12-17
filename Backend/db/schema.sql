@@ -53,6 +53,26 @@ CREATE TABLE IF NOT EXISTS checklist_items (
 CREATE INDEX IF NOT EXISTS checklist_items_checklist_id_idx
   ON checklist_items (checklist_id, urutan);
 
+-- ===== Library referensi =====
+-- Menyimpan library, animasi, atau alat yang ditemukan, lengkap dengan
+-- deskripsi gunanya dan link video. Bisa dikelompokkan (mis. "Animasi").
+CREATE TABLE IF NOT EXISTS resource_groups (
+  id          SERIAL PRIMARY KEY,
+  nama        TEXT NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS resources (
+  id          SERIAL PRIMARY KEY,
+  nama        TEXT NOT NULL,
+  deskripsi   TEXT NOT NULL DEFAULT '',
+  link_video  TEXT NOT NULL DEFAULT '',
+  group_id    INTEGER REFERENCES resource_groups(id) ON DELETE SET NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS resources_group_id_idx ON resources (group_id);
+
 -- ===== Draw belajar =====
 -- Setiap gambar menempel pada satu entri (jalur belajar).
 -- `label` + `judul` tampil sebagai daftar hasil draw, sedangkan isi kanvas
