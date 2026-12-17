@@ -47,6 +47,13 @@ Server berjalan di `http://localhost:4000` (bisa diubah lewat `PORT` di `.env`).
 | POST   | /api/checklists/:id/reset | Hapus semua centang      |
 | PUT    | /api/checklist-items/:id | Centang / ubah poin      |
 | DELETE | /api/checklist-items/:id | Hapus poin               |
+| GET    | /api/resources           | Semua referensi library (terbaru di atas) |
+| POST   | /api/resources           | Tambah referensi         |
+| PUT    | /api/resources/:id       | Ubah referensi           |
+| DELETE | /api/resources/:id       | Hapus referensi          |
+| GET    | /api/resource-groups     | Semua kelompok referensi + jumlah |
+| POST   | /api/resource-groups     | Tambah kelompok referensi |
+| DELETE | /api/resource-groups/:id | Hapus kelompok (referensi tetap ada) |
 | GET    | /api/drawings?entry_id=  | Daftar gambar (label + judul) |
 | GET    | /api/drawings/:id        | Satu gambar + isi kanvas |
 | POST   | /api/drawings            | Simpan gambar ke entri   |
