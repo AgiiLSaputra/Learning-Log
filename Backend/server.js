@@ -15,6 +15,13 @@
 //   POST   /api/checklists/:id/reset → hapus semua centang (proyek baru)
 //   PUT    /api/checklist-items/:id  → centang / ubah teks poin
 //   DELETE /api/checklist-items/:id  → hapus poin
+//   GET    /api/resources            → semua referensi library (terbaru di atas)
+//   POST   /api/resources            → tambah referensi
+//   PUT    /api/resources/:id        → ubah referensi
+//   DELETE /api/resources/:id        → hapus referensi
+//   GET    /api/resource-groups      → semua kelompok referensi + jumlah
+//   POST   /api/resource-groups      → tambah kelompok referensi
+//   DELETE /api/resource-groups/:id  → hapus kelompok (referensi tetap ada)
 //   GET    /api/drawings?entry_id=   → daftar gambar belajar (label + judul)
 //   GET    /api/drawings/:id         → satu gambar lengkap dengan isi kanvas
 //   POST   /api/drawings             → simpan gambar baru ke sebuah entri
@@ -548,6 +555,159 @@ app.delete(
     if (!Number.isInteger(id) || id <= 0) throw httpError(400, 'ID tidak valid.');
     const { rows } = await pool.query('DELETE FROM drawings WHERE id=$1 RETURNING id', [id]);
     if (rows.length === 0) throw httpError(404, 'Gambar tidak ditemukan.');
+    res.json({ ok: true });
+  }),
+);
+
+// ===== Library referensi =====
+function rowToResource(r) {
+  return {
+    id: r.id,
+    nama: r.nama,
+    deskripsi: r.deskripsi ?? '',
+    link_video: r.link_video ?? '',
+    group_id: r.group_id ?? null,
+    createdAt: new Date(r.created_at).getTime(),
+  };
+}
+
+function parseResourceBody(body = {}) {
+  const nama = String(body.nama ?? '').trim();
+  const deskripsi = String(body.deskripsi ?? '').trim();
+  const link_video = String(body.link_video ?? '').trim();
+  const groupRaw = body.group_id;
+  const group_id =
+    groupRaw === null || groupRaw === undefined || groupRaw === '' ? null : Number(groupRaw);
+
+  if (!nama) throw httpError(400, 'Nama referensi wajib diisi.');
+  // Hanya http(s) agar tautan aman dipakai di atribut href.
+  if (link_video && !/^https?:\/\//i.test(link_video)) {
+    throw httpError(400, 'Link video harus diawali http:// atau https://.');
+  }
+  if (group_id !== null && (!Number.isInteger(group_id) || group_id <= 0)) {
+    throw httpError(400, 'Kelompok referensi tidak valid.');
+  }
+  return { nama, deskripsi, link_video, group_id };
+}
+
+async function ensureResourceGroup(group_id) {
+  if (group_id === null) return;
+  const { rows } = await pool.query('SELECT 1 FROM resource_groups WHERE id=$1', [group_id]);
+  if (rows.length === 0) throw httpError(400, 'Kelompok referensi tidak ditemukan.');
+}
+
+// Semua referensi, terbaru di atas
+app.get(
+  '/api/resources',
+  h(async (_req, res) => {
+    const { rows } = await pool.query(
+      `SELECT id, nama, deskripsi, link_video, group_id, created_at
+       FROM resources ORDER BY created_at DESC, id DESC`,
+    );
+    res.json(rows.map(rowToResource));
+  }),
+);
+
+// Tambah referensi
+app.post(
+  '/api/resources',
+  h(async (req, res) => {
+    const d = parseResourceBody(req.body);
+    await ensureResourceGroup(d.group_id);
+    const { rows } = await pool.query(
+      `INSERT INTO resources (nama, deskripsi, link_video, group_id)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id, nama, deskripsi, link_video, group_id, created_at`,
+      [d.nama, d.deskripsi, d.link_video, d.group_id],
+    );
+    res.status(201).json(rowToResource(rows[0]));
+  }),
+);
+
+// Ubah referensi
+app.put(
+  '/api/resources/:id',
+  h(async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) throw httpError(400, 'ID tidak valid.');
+    const d = parseResourceBody(req.body);
+    await ensureResourceGroup(d.group_id);
+    const { rows } = await pool.query(
+      `UPDATE resources
+       SET nama=$2, deskripsi=$3, link_video=$4, group_id=$5
+       WHERE id=$1
+       RETURNING id, nama, deskripsi, link_video, group_id, created_at`,
+      [id, d.nama, d.deskripsi, d.link_video, d.group_id],
+    );
+    if (rows.length === 0) throw httpError(404, 'Referensi tidak ditemukan.');
+    res.json(rowToResource(rows[0]));
+  }),
+);
+
+// Hapus referensi
+app.delete(
+  '/api/resources/:id',
+  h(async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) throw httpError(400, 'ID tidak valid.');
+    const { rows } = await pool.query('DELETE FROM resources WHERE id=$1 RETURNING id', [id]);
+    if (rows.length === 0) throw httpError(404, 'Referensi tidak ditemukan.');
+    res.json({ ok: true });
+  }),
+);
+
+// Semua kelompok referensi + jumlah referensi di dalamnya
+app.get(
+  '/api/resource-groups',
+  h(async (_req, res) => {
+    const { rows } = await pool.query(
+      `SELECT g.id, g.nama, g.created_at, COUNT(r.id)::int AS jumlah
+       FROM resource_groups g
+       LEFT JOIN resources r ON r.group_id = g.id
+       GROUP BY g.id
+       ORDER BY g.created_at ASC`,
+    );
+    res.json(
+      rows.map((r) => ({
+        id: r.id,
+        nama: r.nama,
+        jumlah: r.jumlah,
+        createdAt: new Date(r.created_at).getTime(),
+      })),
+    );
+  }),
+);
+
+// Tambah kelompok referensi
+app.post(
+  '/api/resource-groups',
+  h(async (req, res) => {
+    const nama = String(req.body?.nama ?? '').trim();
+    if (!nama) throw httpError(400, 'Nama kelompok wajib diisi.');
+    const { rows } = await pool.query(
+      'INSERT INTO resource_groups (nama) VALUES ($1) RETURNING id, nama, created_at',
+      [nama],
+    );
+    res.status(201).json({
+      id: rows[0].id,
+      nama: rows[0].nama,
+      jumlah: 0,
+      createdAt: new Date(rows[0].created_at).getTime(),
+    });
+  }),
+);
+
+// Hapus kelompok referensi — referensinya tetap ada tanpa kelompok
+app.delete(
+  '/api/resource-groups/:id',
+  h(async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) throw httpError(400, 'ID tidak valid.');
+    const { rows } = await pool.query(
+      'DELETE FROM resource_groups WHERE id=$1 RETURNING id',
+      [id],
+    );
+    if (rows.length === 0) throw httpError(404, 'Kelompok referensi tidak ditemukan.');
     res.json({ ok: true });
   }),
 );
