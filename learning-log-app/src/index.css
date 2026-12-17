@@ -86,6 +86,25 @@ body {
   animation: pageIn 0.45s cubic-bezier(0.22, 0.68, 0.34, 1) both;
 }
 
+/* ===== Shared-element transition (View Transitions API) =====
+   Dipakai saat pindah halaman lewat navigasi & membuka kartu referensi.
+   Elemen dengan view-transition-name sama (mis. resource-12 pada kartu dan
+   hero detail) dianimasikan sebagai satu elemen yang bergerak. */
+@supports (view-transition-name: none) {
+  .page-enter {
+    animation: none;
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 0.2s;
+    animation-timing-function: ease;
+  }
+  ::view-transition-group(*) {
+    animation-duration: 0.42s;
+    animation-timing-function: cubic-bezier(0.22, 0.68, 0.34, 1);
+  }
+}
+
 /* Kartu tersembunyi dulu, muncul ketika terlihat (scroll) */
 .reveal {
   opacity: 0;
@@ -151,5 +170,10 @@ body {
     opacity: 1;
     transform: none;
     transition: none;
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root),
+  ::view-transition-group(*) {
+    animation: none !important;
   }
 }
