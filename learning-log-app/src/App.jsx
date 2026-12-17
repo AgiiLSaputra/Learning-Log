@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { api } from './lib/api.js';
 import Dashboard from './components/Dashboard.jsx';
 import EntriesPage from './components/EntriesPage.jsx';
 import EntryDetail from './components/EntryDetail.jsx';
 import GroupsPage from './components/GroupsPage.jsx';
 import ChecklistPage from './components/ChecklistPage.jsx';
+import LibraryPage from './components/LibraryPage.jsx';
 import DrawPage from './components/DrawPage.jsx';
 import EntryForm from './components/EntryForm.jsx';
 import ConfirmDialog from './components/ConfirmDialog.jsx';
@@ -14,12 +16,18 @@ import {
   BookIcon,
   FolderIcon,
   ChecklistIcon,
+  LibraryIcon,
   NavGridIcon,
   NavBookIcon,
   NavFolderIcon,
   NavChecklistIcon,
+  NavLibraryIcon,
   NavPlusIcon,
 } from './components/icons.jsx';
+
+// Elemen aktif di navigasi memakai nama yang sama antar halaman, sehingga
+// browser bisa menggeser lingkaran gelapnya dengan animasi shared element.
+const navPillStyle = (aktif, nama) => (aktif ? { viewTransitionName: nama } : undefined);
 
 // Rute sederhana berbasis hash (tanpa library):
 //   #/            → dashboard
@@ -29,10 +37,12 @@ import {
 //   #/groups/:id  → isi satu kelompok
 //   #/checklists  → daftar checklist proyek
 //   #/checklists/:id → poin satu checklist
+//   #/library     → daftar referensi library
+//   #/library/:id → detail satu referensi
 //   #/draw/:entryId → kanvas draw baru untuk satu entri
 //   #/draw/:entryId/:drawingId → buka gambar yang sudah tersimpan
-function readRoute() {
-  const raw = window.location.hash.replace(/^#\/?/, '');
+function readRoute(hash = window.location.hash) {
+  const raw = hash.replace(/^#\/?/, '');
   const [section, id, sub] = raw.split('/');
   if (section === 'entries') {
     const n = Number(id);
@@ -48,6 +58,11 @@ function readRoute() {
     const n = Number(id);
     if (id && Number.isInteger(n) && n > 0) return { name: 'checklist', id: n };
     return { name: 'checklists' };
+  }
+  if (section === 'library') {
+    const n = Number(id);
+    if (id && Number.isInteger(n) && n > 0) return { name: 'resource', id: n };
+    return { name: 'library' };
   }
   if (section === 'draw') {
     const entryId = Number(id);
@@ -69,6 +84,8 @@ export default function App() {
   const [entries, setEntries] = useState([]);
   const [groups, setGroups] = useState([]);
   const [checklists, setChecklists] = useState([]);
+  const [resources, setResources] = useState([]);
+  const [resourceGroups, setResourceGroups] = useState([]);
   const [drawings, setDrawings] = useState([]);
   const [loadingDb, setLoadingDb] = useState(true);
   const [dbError, setDbError] = useState('');
@@ -80,6 +97,10 @@ export default function App() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteGroupTarget, setDeleteGroupTarget] = useState(null);
   const [deleteChecklistTarget, setDeleteChecklistTarget] = useState(null);
+  const [deleteResourceTarget, setDeleteResourceTarget] = useState(null);
+  const [deleteResourceGroupTarget, setDeleteResourceGroupTarget] = useState(null);
+  // Kartu yang baru ditutup dari detail — tampil tanpa Reveal agar transisi balik mulus
+  const [kembaliResourceId, setKembaliResourceId] = useState(null);
   const [actionError, setActionError] = useState('');
 
   // Muat entri dari database via backend saat aplikasi dibuka
@@ -151,6 +172,37 @@ export default function App() {
     };
   }, []);
 
+  // Muat library referensi beserta kelompoknya
+  useEffect(() => {
+    let alive = true;
+    api.resources
+      .list()
+      .then((list) => {
+        if (alive) setResources(list);
+      })
+      .catch(() => {
+        /* error koneksi sudah ditampilkan dari pemuatan entri */
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    api.resourceGroups
+      .list()
+      .then((list) => {
+        if (alive) setResourceGroups(list);
+      })
+      .catch(() => {
+        /* error koneksi sudah ditampilkan dari pemuatan entri */
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   // Sinkronkan rute dengan hash URL agar tombol back browser ikut bekerja
   useEffect(() => {
     const onHashChange = () => setRoute(readRoute());
@@ -166,13 +218,24 @@ export default function App() {
 
   // Pindah halaman = ubah hash. Hash yang sama tidak memicu hashchange,
   // jadi route di-set langsung untuk kasus itu.
+  // Bila browser mendukung View Transitions, perubahan route dibungkus
+  // startViewTransition agar elemen bernama sama (nav aktif, kartu → detail)
+  // dianimasikan sebagai shared element.
   const go = (hash) => {
     setActionError('');
-    if (window.location.hash === hash) {
-      setRoute(readRoute());
-      return;
+    const next = readRoute(hash);
+    const commit = () => {
+      setRoute(next);
+      if (window.location.hash !== hash) window.location.hash = hash;
+    };
+    const kurangiGerak =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (typeof document.startViewTransition === 'function' && !kurangiGerak) {
+      document.startViewTransition(() => flushSync(commit));
+    } else {
+      commit();
     }
-    window.location.hash = hash;
   };
 
   // Fokus pada tanggal default: entri baru selalu pakai tanggal hari ini
@@ -345,6 +408,64 @@ export default function App() {
     return updated;
   };
 
+  // ===== Library referensi =====
+  // Simpan referensi baru — tampil paling atas karena server mengurutkan terbaru
+  const createResource = async (data) => {
+    const created = await api.resources.create(data);
+    setResources((prev) => [created, ...prev]);
+    return created;
+  };
+
+  const updateResource = async (id, data) => {
+    const updated = await api.resources.update(id, data);
+    setResources((prev) => prev.map((r) => (r.id === id ? updated : r)));
+    return updated;
+  };
+
+  const requestDeleteResource = (resource) => setDeleteResourceTarget(resource);
+
+  const confirmDeleteResource = async () => {
+    const resource = deleteResourceTarget;
+    if (!resource) return;
+    try {
+      await api.resources.remove(resource.id);
+      setResources((prev) => prev.filter((r) => r.id !== resource.id));
+      if (route.name === 'resource' && route.id === resource.id) go('#/library');
+      setActionError('');
+    } catch (err) {
+      setActionError(`Gagal menghapus referensi: ${err.message}`);
+    } finally {
+      setDeleteResourceTarget(null);
+    }
+  };
+
+  // Buat kelompok referensi baru (mis. "Animasi")
+  const createResourceGroup = async (nama) => {
+    const created = await api.resourceGroups.create({ nama });
+    setResourceGroups((prev) => [...prev, created]);
+    return created;
+  };
+
+  const requestDeleteResourceGroup = (group) => setDeleteResourceGroupTarget(group);
+
+  // Hapus kelompok — referensinya tetap tersimpan tanpa kelompok
+  const confirmDeleteResourceGroup = async () => {
+    const group = deleteResourceGroupTarget;
+    if (!group) return;
+    try {
+      await api.resourceGroups.remove(group.id);
+      setResourceGroups((prev) => prev.filter((g) => g.id !== group.id));
+      setResources((prev) =>
+        prev.map((r) => (r.group_id === group.id ? { ...r, group_id: null } : r)),
+      );
+      setActionError('');
+    } catch (err) {
+      setActionError(`Gagal menghapus kelompok referensi: ${err.message}`);
+    } finally {
+      setDeleteResourceGroupTarget(null);
+    }
+  };
+
   // ===== Draw belajar =====
   // Gambar selalu terikat ke satu entri; buka kanvas kosong atau gambar tersimpan.
   const openDraw = (entryId, drawingId = null) => {
@@ -379,6 +500,7 @@ export default function App() {
   const isEntries = route.name === 'entries' || isEntryDetail || isDraw;
   const isGroups = route.name === 'groups' || route.name === 'group';
   const isChecklists = route.name === 'checklists' || route.name === 'checklist';
+  const isLibrary = route.name === 'library' || route.name === 'resource';
 
   return (
     <div className="relative overflow-x-hidden antialiased min-h-screen flex flex-col">
@@ -458,6 +580,7 @@ export default function App() {
                 type="button"
                 aria-current={isDashboard ? 'page' : undefined}
                 onClick={() => go('#/')}
+                style={navPillStyle(isDashboard, 'nav-pill-desktop')}
                 className={`w-10 h-10 rounded-full flex items-center justify-center transition-all shadow-sm ${
                   isDashboard
                     ? 'bg-onyx text-white shadow-md hover:scale-105'
@@ -472,6 +595,7 @@ export default function App() {
                 type="button"
                 aria-current={isEntries ? 'page' : undefined}
                 onClick={() => go('#/entries')}
+                style={navPillStyle(isEntries, 'nav-pill-desktop')}
                 className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${
                   isEntries
                     ? 'bg-onyx text-white shadow-md hover:scale-105'
@@ -486,6 +610,7 @@ export default function App() {
                 type="button"
                 aria-current={isGroups ? 'page' : undefined}
                 onClick={() => go('#/groups')}
+                style={navPillStyle(isGroups, 'nav-pill-desktop')}
                 className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${
                   isGroups
                     ? 'bg-onyx text-white shadow-md hover:scale-105'
@@ -500,6 +625,7 @@ export default function App() {
                 type="button"
                 aria-current={isChecklists ? 'page' : undefined}
                 onClick={() => go('#/checklists')}
+                style={navPillStyle(isChecklists, 'nav-pill-desktop')}
                 className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${
                   isChecklists
                     ? 'bg-onyx text-white shadow-md hover:scale-105'
@@ -507,6 +633,24 @@ export default function App() {
                 }`}
               >
                 <ChecklistIcon />
+              </button>
+              <button
+                aria-label="Library"
+                title="Library"
+                type="button"
+                aria-current={isLibrary ? 'page' : undefined}
+                onClick={() => {
+                  setKembaliResourceId(null);
+                  go('#/library');
+                }}
+                style={navPillStyle(isLibrary, 'nav-pill-desktop')}
+                className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${
+                  isLibrary
+                    ? 'bg-onyx text-white shadow-md hover:scale-105'
+                    : 'text-muted hover:text-charcoal hover:bg-[#F2F3F8]'
+                }`}
+              >
+                <LibraryIcon />
               </button>
             </nav>
           </aside>
@@ -580,6 +724,32 @@ export default function App() {
                   onOpenChecklist={(c) => go(`#/checklists/${c.id}`)}
                   onBackToList={() => go('#/checklists')}
                 />
+              ) : isLibrary ? (
+                <LibraryPage
+                  resources={resources}
+                  groups={resourceGroups}
+                  loading={loadingDb}
+                  activeResource={
+                    route.name === 'resource'
+                      ? resources.find((r) => r.id === route.id) || null
+                      : null
+                  }
+                  onCreateResource={createResource}
+                  onUpdateResource={updateResource}
+                  onDeleteResource={requestDeleteResource}
+                  onCreateGroup={createResourceGroup}
+                  onDeleteGroup={requestDeleteResourceGroup}
+                  onOpenResource={(r) => {
+                    setKembaliResourceId(null);
+                    go(`#/library/${r.id}`);
+                  }}
+                  onBackToList={() => {
+                    const id = route.name === 'resource' ? route.id : null;
+                    setKembaliResourceId(id);
+                    go('#/library');
+                  }}
+                  skipRevealId={kembaliResourceId}
+                />
               ) : (
                 <EntriesPage
                   entries={entries}
@@ -603,13 +773,14 @@ export default function App() {
         aria-label="Navigasi Utama"
         className="fixed bottom-5 inset-x-0 flex justify-center pointer-events-none z-30 md:hidden"
       >
-        <div className="pointer-events-auto bg-white/95 backdrop-blur-md shadow-[0_10px_25px_rgba(0,0,0,0.12)] border border-[#D8D9E0]/60 rounded-full px-3 py-1.5 flex items-center gap-4">
+        <div className="pointer-events-auto bg-white/95 backdrop-blur-md shadow-[0_10px_25px_rgba(0,0,0,0.12)] border border-[#D8D9E0]/60 rounded-full px-3 py-1.5 flex items-center gap-3">
           {/* Dashboard (aktif = lingkaran gelap) */}
           <button
             aria-label="Dashboard"
             title="Dashboard"
             type="button"
             onClick={() => go('#/')}
+            style={navPillStyle(isDashboard, 'nav-pill-mobile')}
             className={`w-10 h-10 rounded-full flex items-center justify-center transition-transform active:scale-95 shadow-sm ${
               isDashboard ? 'bg-[#080812] text-white' : 'text-[#777985] hover:text-[#111116]'
             }`}
@@ -622,6 +793,7 @@ export default function App() {
             title="Daftar Entri"
             type="button"
             onClick={() => go('#/entries')}
+            style={navPillStyle(isEntries, 'nav-pill-mobile')}
             className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors ${
               isEntries ? 'bg-[#080812] text-white shadow-sm' : 'text-[#777985] hover:text-[#111116]'
             }`}
@@ -634,6 +806,7 @@ export default function App() {
             title="Kelompok"
             type="button"
             onClick={() => go('#/groups')}
+            style={navPillStyle(isGroups, 'nav-pill-mobile')}
             className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors ${
               isGroups ? 'bg-[#080812] text-white shadow-sm' : 'text-[#777985] hover:text-[#111116]'
             }`}
@@ -646,11 +819,28 @@ export default function App() {
             title="Checklist"
             type="button"
             onClick={() => go('#/checklists')}
+            style={navPillStyle(isChecklists, 'nav-pill-mobile')}
             className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors ${
               isChecklists ? 'bg-[#080812] text-white shadow-sm' : 'text-[#777985] hover:text-[#111116]'
             }`}
           >
             <NavChecklistIcon />
+          </button>
+          {/* Library referensi */}
+          <button
+            aria-label="Library"
+            title="Library"
+            type="button"
+            onClick={() => {
+              setKembaliResourceId(null);
+              go('#/library');
+            }}
+            style={navPillStyle(isLibrary, 'nav-pill-mobile')}
+            className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors ${
+              isLibrary ? 'bg-[#080812] text-white shadow-sm' : 'text-[#777985] hover:text-[#111116]'
+            }`}
+          >
+            <NavLibraryIcon />
           </button>
           {/* Tambah Entri (akses cepat di mobile) */}
           <button
@@ -702,6 +892,34 @@ export default function App() {
         }
         onCancel={() => setDeleteChecklistTarget(null)}
         onConfirm={confirmDeleteChecklist}
+      />
+
+      {/* Dialog konfirmasi hapus referensi library */}
+      <ConfirmDialog
+        open={Boolean(deleteResourceTarget)}
+        title="Hapus referensi ini?"
+        description={
+          <>
+            <span className="font-semibold">“{deleteResourceTarget?.nama ?? ''}”</span> akan
+            dihapus dari library kamu.
+          </>
+        }
+        onCancel={() => setDeleteResourceTarget(null)}
+        onConfirm={confirmDeleteResource}
+      />
+
+      {/* Dialog konfirmasi hapus kelompok referensi */}
+      <ConfirmDialog
+        open={Boolean(deleteResourceGroupTarget)}
+        title="Hapus kelompok ini?"
+        description={
+          <>
+            <span className="font-semibold">“{deleteResourceGroupTarget?.nama ?? ''}”</span> akan
+            dihapus. Referensi di dalamnya tetap tersimpan tanpa kelompok.
+          </>
+        }
+        onCancel={() => setDeleteResourceGroupTarget(null)}
+        onConfirm={confirmDeleteResourceGroup}
       />
     </div>
   );
