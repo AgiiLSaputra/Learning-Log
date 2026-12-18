@@ -501,15 +501,17 @@ export default function App() {
   const isGroups = route.name === 'groups' || route.name === 'group';
   const isChecklists = route.name === 'checklists' || route.name === 'checklist';
   const isLibrary = route.name === 'library' || route.name === 'resource';
+  // Tombol tambah entri hanya tampil di halaman Dashboard dan Catatan belajar kamu
+  const showAddEntry = isDashboard || route.name === 'entries';
 
   return (
     <div className="relative overflow-x-hidden antialiased min-h-screen flex flex-col">
       {/* Panel aplikasi — full screen, tanpa wallpaper */}
       <main className="relative z-10 flex-1 w-full min-h-screen bg-[#FEFEFE] flex flex-col justify-between p-5 pb-28 md:p-7 md:pb-8">
         {/* Header: mobile = logo tengah saja; desktop = search + logo + CTA */}
-        <header className="w-full flex items-center justify-center md:justify-between z-20 pb-2">
+        <header className="w-full flex items-center justify-center md:grid md:grid-cols-3 md:items-center z-20 pb-2">
           {/* Pencarian judul entri (FR-06) — hanya desktop; di mobile pencarian lewat halaman entri */}
-          <div className="hidden md:flex items-center gap-2" data-purpose="search-container">
+          <div className="hidden md:flex items-center gap-2 md:justify-self-start" data-purpose="search-container">
             <div className="relative flex items-center">
               <button
                 aria-label="Cari"
@@ -530,20 +532,25 @@ export default function App() {
           </div>
 
           {/* Logo Learning Log (aset LogoLL.png) */}
-          <div className="text-center select-none" data-purpose="brand-logo">
+          <div className="text-center select-none md:col-start-2 md:justify-self-center" data-purpose="brand-logo">
             <img src="/LogoLL.png" alt="Learning Log" className="h-11 w-auto mx-auto" draggable="false" />
           </div>
 
-          {/* CTA: Tambah Entri (FR-01) — hanya desktop; di mobile lewat tombol + pada navigasi bawah */}
-          <div className="hidden md:flex items-center" data-purpose="action-button-group">
-            <button
-              type="button"
-              onClick={openNewForm}
-              className="bg-limeAccent text-charcoal font-semibold text-xs md:text-sm px-5 py-2.5 rounded-full hover:brightness-105 active:scale-95 transition-all shadow-sm flex items-center gap-1.5"
-            >
-              <span className="text-base leading-none font-bold">+</span>
-              <span>Tambah Entri</span>
-            </button>
+          {/* CTA: Tambah Entri (FR-01) — hanya desktop, hanya di Dashboard & Catatan belajar kamu */}
+          <div
+            className="hidden md:flex items-center md:col-start-3 md:justify-self-end"
+            data-purpose="action-button-group"
+          >
+            {showAddEntry && (
+              <button
+                type="button"
+                onClick={openNewForm}
+                className="bg-limeAccent text-charcoal font-semibold text-xs md:text-sm px-5 py-2.5 rounded-full hover:brightness-105 active:scale-95 transition-all shadow-sm flex items-center gap-1.5"
+              >
+                <span className="text-base leading-none font-bold">+</span>
+                <span>Tambah Entri</span>
+              </button>
+            )}
           </div>
         </header>
 
@@ -704,7 +711,6 @@ export default function App() {
                   onOpenGroup={(g) => go(`#/groups/${g.id}`)}
                   onBackToGroups={() => go('#/groups')}
                   onOpenEntry={(entry) => go(`#/entries/${entry.id}`)}
-                  onAddEntry={openNewForm}
                 />
               ) : isChecklists ? (
                 <ChecklistPage
@@ -842,16 +848,18 @@ export default function App() {
           >
             <NavLibraryIcon />
           </button>
-          {/* Tambah Entri (akses cepat di mobile) */}
-          <button
-            aria-label="Tambah Entri"
-            title="Tambah Entri"
-            type="button"
-            onClick={openNewForm}
-            className="w-10 h-10 rounded-full bg-limeAccent text-charcoal flex items-center justify-center transition-transform active:scale-95 shadow-sm"
-          >
-            <NavPlusIcon />
-          </button>
+          {/* Tambah Entri (akses cepat di mobile) — hanya di Dashboard & Catatan belajar kamu */}
+          {showAddEntry && (
+            <button
+              aria-label="Tambah Entri"
+              title="Tambah Entri"
+              type="button"
+              onClick={openNewForm}
+              className="w-10 h-10 rounded-full bg-limeAccent text-charcoal flex items-center justify-center transition-transform active:scale-95 shadow-sm"
+            >
+              <NavPlusIcon />
+            </button>
+          )}
         </div>
       </nav>
 
