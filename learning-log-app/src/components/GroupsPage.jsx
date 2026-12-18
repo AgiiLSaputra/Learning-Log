@@ -616,7 +616,7 @@ function GroupDetail({
             {kandidat.length === 0 ? (
               <p className="text-xs text-muted italic">
                 {entries.length === 0
-                  ? 'Belum ada entri sama sekali. Tambah entri baru dulu lewat tombol di atas.'
+                  ? 'Belum ada entri sama sekali. Tambah entri baru dulu di halaman Catatan belajar kamu.'
                   : 'Tidak ada entri lain yang cocok dengan pencarian ini.'}
               </p>
             ) : (
