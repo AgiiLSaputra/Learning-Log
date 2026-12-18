@@ -8,6 +8,7 @@ import { useMemo, useRef, useState } from 'react';
 import { TrashIcon } from './icons.jsx';
 import ConfirmDialog from './ConfirmDialog.jsx';
 import Reveal from './Reveal.jsx';
+import ParticleBook from './ParticleBook.jsx';
 
 const FILTERS = [
   { value: 'all', label: 'Semua' },
@@ -108,8 +109,8 @@ function ChecklistList({ checklists, loading, onCreateChecklist, onDeleteCheckli
       {/* ============ VERSI MOBILE ============ */}
       <section className="md:hidden flex flex-col w-full space-y-4" data-purpose="mobile-checklists">
         <Reveal className="relative w-full overflow-hidden rounded-[24px] bg-gradient-to-r from-[#F8F8FB] via-white to-[#F2F3F8] p-4 shadow-[0_4px_16px_rgba(17,17,22,0.02)]">
-          <div className="absolute -right-2 -bottom-2 w-32 h-36 opacity-85 pointer-events-none select-none z-0">
-            <img alt="Karakter Learning Log" className="w-full h-full object-contain object-top" src="/character.png" />
+          <div className="absolute -right-2 -bottom-2 w-32 h-36 opacity-85 z-0">
+            <ParticleBook className="w-full h-full" />
           </div>
           <div className="relative z-10 flex flex-col max-w-[68%]">
             <div className="flex flex-col items-start gap-1">
@@ -205,16 +206,11 @@ function ChecklistList({ checklists, loading, onCreateChecklist, onDeleteCheckli
       <div className="hidden md:flex flex-col min-w-0 w-full">
         <div className="flex items-start justify-between relative mb-6">
           <div
-            className="pointer-events-none select-none absolute right-0 -top-4 w-48 h-36 md:w-56 md:h-40 z-0"
-            data-purpose="character-peek-layer"
+            className="absolute right-0 -top-4 w-48 h-36 md:w-56 md:h-40 z-0"
+            data-purpose="particle-book-layer"
           >
             <div className="absolute w-36 h-36 right-2 top-0 rounded-full bg-gradient-to-br from-pink-200/50 via-purple-100/40 to-blue-100/40 blur-2xl" />
-            <img
-              alt="Karakter Learning Log"
-              className="relative w-full h-full object-contain object-top filter drop-shadow-[0_10px_20px_rgba(200,180,220,0.25)]"
-              style={{ maskImage: 'linear-gradient(to bottom, black 78%, transparent 100%)', WebkitMaskImage: 'linear-gradient(to bottom, black 78%, transparent 100%)' }}
-              src="/character.png"
-            />
+            <ParticleBook className="w-full h-full" />
           </div>
 
           <div className="relative z-10">
