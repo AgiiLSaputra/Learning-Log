@@ -10,6 +10,7 @@ import {
 import { startOfWeekISO, addDaysISO, rangeLabel, toISO } from '../lib/date.js';
 import { ArrowUpRightIcon } from './icons.jsx';
 import Reveal from './Reveal.jsx';
+import ParticleBook from './ParticleBook.jsx';
 
 // Warna isi kapsul bar, dari terkecil (gelap) ke terbesar (pucat) ala referensi
 const BAR_COLORS = ['#FFFFFF', '#ECECF2', '#E2E4ED', '#D4D6E2', '#C6C8D8'];
@@ -31,15 +32,8 @@ export default function Dashboard({ entries, groups = [], onGoEntries }) {
       <section className="md:hidden flex flex-col gap-5" data-purpose="mobile-dashboard">
         {/* Headline + karakter muncul dari pojok kanan atas */}
         <Reveal className="relative pt-2 pb-1" data-purpose="headline-and-character">
-          <div
-            className="absolute -right-3 -top-2 w-36 h-36 pointer-events-none opacity-90 overflow-hidden rounded-full mix-blend-multiply z-0"
-            data-purpose="character-peek"
-          >
-            <img
-              alt="Karakter Learning Log"
-              className="w-full h-full object-cover object-top scale-150"
-              src="/character.png"
-            />
+          <div className="absolute -right-3 -top-2 w-36 h-36 opacity-90 z-0" data-purpose="particle-book">
+            <ParticleBook className="w-full h-full" />
           </div>
           <div className="relative z-10 pr-28">
             <h1 className="text-[28px] font-bold text-[#111116] leading-[1.25] tracking-tight flex flex-col items-start gap-1">
@@ -219,19 +213,12 @@ export default function Dashboard({ entries, groups = [], onGoEntries }) {
         </div>
       </div>
 
-      {/* Ilustrasi karakter tengah — aset Character.png, sedikit digeser */}
+      {/* Buku partikel fullscreen di tengah — tanpa pembungkus, klik untuk menyebar */}
       <div
-        className="hidden md:flex absolute inset-0 pointer-events-none items-center justify-center z-0 overflow-hidden"
-        data-purpose="character-focal-layer"
+        className="hidden md:block fixed inset-0 pointer-events-none z-0"
+        data-purpose="particle-book-layer"
       >
-        <div className="relative w-[500px] h-[570px] -top-4 -left-14 flex items-center justify-center opacity-95">
-          <img
-            alt="Karakter Learning Log"
-            className="w-full h-full object-contain filter select-none pointer-events-none"
-            src="/character.png"
-          />
-          <div className="absolute w-72 h-72 rounded-full bg-gradient-to-tr from-pink-200/40 via-purple-100/30 to-blue-200/40 -z-10 blur-2xl" />
-        </div>
+        <ParticleBook className="w-full h-full pointer-events-auto" />
       </div>
 
       {/* Bottom Row: Ringkasan (FR-09) & Porsi belajar per kelompok fokus */}
