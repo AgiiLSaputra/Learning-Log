@@ -107,7 +107,6 @@ export default function ParticleBook({ className = '', ...rest }) {
     const pageY = (u) => 0.075 * Math.sin(Math.PI * Math.min(u / W, 1));
 
     for (let side = -1; side <= 1; side += 2) {
-      // Isi halaman paling atas
       for (let i = 0; i < TOP_N; i += 1) {
         const u = Math.sqrt(Math.random()) * W;
         const v = (Math.random() - 0.5) * D;
