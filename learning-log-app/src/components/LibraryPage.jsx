@@ -6,6 +6,7 @@
 import { useMemo, useState } from 'react';
 import { LinkIcon, PencilIcon, TrashIcon } from './icons.jsx';
 import Reveal from './Reveal.jsx';
+import ParticleBook from './ParticleBook.jsx';
 
 // Nama domain ringkas untuk link video
 function hostOf(url) {
@@ -175,12 +176,8 @@ function LibraryList({
     <main className="flex-1 flex flex-col min-w-0 relative z-10">
       {/* Hero: judul + karakter */}
       <Reveal className="relative w-full overflow-hidden rounded-[24px] md:rounded-[26px] bg-gradient-to-r from-[#F8F8FB] via-white to-[#F2F3F8] p-5 md:p-7 shadow-[0_4px_16px_rgba(17,17,22,0.02)]">
-        <div className="absolute -right-2 -bottom-2 w-28 h-32 md:w-44 md:h-44 opacity-85 pointer-events-none select-none z-0">
-          <img
-            alt="Karakter Learning Log"
-            className="w-full h-full object-contain object-top"
-            src="/character.png"
-          />
+        <div className="absolute -right-2 -bottom-2 w-28 h-32 md:w-44 md:h-44 opacity-85 z-0">
+          <ParticleBook className="w-full h-full" />
         </div>
         <div className="relative z-10 flex flex-col max-w-[70%] md:max-w-[62%]">
           <div className="flex flex-col items-start gap-1">
